@@ -77,11 +77,29 @@ class Auth extends MY_Controller
         if (!$this->session->userdata('logged_in')) {
             redirect('login');
         }
-        // Hanya user global (tidak dikunci ke 1 event) yang boleh pindah event
-        if (!$this->session->userdata('user_turnamen_id')) {
-            $tid = (int)$this->input->post('turnamen_id');
-            if ($tid > 0) {
-                $this->session->set_userdata('active_turnamen_id', $tid);
+        $tid = (int)$this->input->post('turnamen_id');
+        if ($tid > 0) {
+            $role       = strtolower((string)$this->session->userdata('role'));
+            $user_id    = (int)$this->session->userdata('user_id');
+            $scoped_tid = (int)$this->session->userdata('user_turnamen_id');
+            $this->load->model('Turnamen_model');
+            $row = $this->Turnamen_model->get_by_id($tid);
+
+            if ($row) {
+                $allowed = FALSE;
+                if ($role === 'superadmin') {
+                    $allowed = TRUE;
+                } elseif ($role === 'admin') {
+                    $allowed = ((!empty($row->created_by) && (int)$row->created_by === $user_id) || ($scoped_tid > 0 && $tid === $scoped_tid));
+                } elseif ($scoped_tid === 0 || $scoped_tid === $tid) {
+                    $allowed = TRUE;
+                }
+
+                if ($allowed) {
+                    $this->session->set_userdata('active_turnamen_id', $tid);
+                } else {
+                    $this->session->set_flashdata('error', 'Akses ditolak: Anda hanya dapat membuka turnamen yang Anda buat sendiri.');
+                }
             }
         }
         $ref = $this->input->server('HTTP_REFERER');

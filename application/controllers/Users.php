@@ -6,6 +6,10 @@ class Users extends Admin_Controller
     public function __construct()
     {
         parent::__construct();
+        if (!$this->is_superadmin) {
+            $this->session->set_flashdata('error', 'Akses ditolak: Hanya Superadmin yang dapat mengelola user.');
+            redirect('dashboard');
+        }
         $this->load->model('User_model');
     }
 

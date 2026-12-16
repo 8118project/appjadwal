@@ -56,7 +56,8 @@
           <div class="col-md-6">
             <label class="form-label small fw-semibold">Role</label>
             <select name="role" id="u_role" class="form-select">
-              <option value="superadmin">Superadmin</option>
+              <option value="superadmin">Superadmin (Akses Penuh)</option>
+              <option value="admin">Admin (Hanya Kelola Turnamen Sendiri)</option>
               <option value="operator">Operator</option>
               <option value="operator_skor">Operator Skor</option>
               <option value="viewer">Viewer</option>

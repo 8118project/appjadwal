@@ -1,5 +1,8 @@
 <?php
   $tStats = isset($turnamen_stats) ? $turnamen_stats : array();
+  $accIds = isset($accessible_turnamen_ids) ? $accessible_turnamen_ids : array();
+  $canSeeList = !empty($is_superadmin) || !empty($is_admin) || !empty($is_global_user);
+  $canCreateEvent = !empty($is_superadmin) || !empty($is_admin) || !empty($is_global_user);
 ?>
 <style>
   .ev-hero {
@@ -308,7 +311,7 @@
       </div>
     </div>
 
-    <?php if ($is_global_user): ?>
+    <?php if ($canCreateEvent): ?>
       <button type="button" class="btn btn-warning fw-bold px-3 py-2 shadow-sm" data-bs-toggle="modal" data-bs-target="#modalTurnamenBaru">
         <i class="fas fa-plus-circle me-1"></i> Buat Turnamen Baru
       </button>
@@ -317,12 +320,18 @@
 </div>
 
 <!-- DAFTAR SEMUA TURNAMEN (MODEL CARD SHOWCASE + TOGGLE TABEL) -->
-<?php if ($is_global_user): ?>
+<?php if ($canSeeList): ?>
 <div class="mb-4">
   <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
     <div>
       <h5 class="fw-bold mb-0"><i class="fas fa-trophy text-danger me-2"></i>Daftar Turnamen <span class="badge bg-dark rounded-pill ms-1"><?= count($all_turnamen) ?></span></h5>
-      <div class="small text-muted">Klik <strong>Beralih Sesi</strong> untuk mengelola data, undian, dan jadwal masing-masing kejuaraan.</div>
+      <div class="small text-muted">
+        <?php if (!empty($is_admin)): ?>
+          Anda dapat melihat semua daftar turnamen, namun hanya dapat membuka &amp; mengelola turnamen yang <strong>Anda buat sendiri</strong>.
+        <?php else: ?>
+          Klik <strong>Beralih Sesi</strong> untuk mengelola data, undian, dan jadwal masing-masing kejuaraan.
+        <?php endif; ?>
+      </div>
     </div>
     <div class="d-flex align-items-center gap-2">
       <div class="input-group input-group-sm" style="width:230px;">
@@ -343,13 +352,14 @@
   <!-- VIEW 1: GRID KARTU MODERN -->
   <div id="eventGridView" class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
     <?php foreach ($all_turnamen as $t):
-      $isCur = ((int)$t->id === (int)$turnamen_id);
-      $st    = isset($tStats[(int)$t->id]) ? $tStats[(int)$t->id] : array('kontingen'=>0,'peserta'=>0,'partai'=>0);
-      $cLogo = !empty($t->logo_2) ? base_url($t->logo_2) : (!empty($t->logo_1) ? base_url($t->logo_1) : '');
+      $isCur    = ((int)$t->id === (int)$turnamen_id);
+      $canOpen  = !empty($is_superadmin) || in_array((int)$t->id, $accIds, TRUE);
+      $st       = isset($tStats[(int)$t->id]) ? $tStats[(int)$t->id] : array('kontingen'=>0,'peserta'=>0,'partai'=>0);
+      $cLogo    = !empty($t->logo_2) ? base_url($t->logo_2) : (!empty($t->logo_1) ? base_url($t->logo_1) : '');
       $searchHay = strtolower(trim($t->nama . ' ' . $t->tempat . ' ' . $t->tahun . ' ' . $t->technical_delegate));
     ?>
       <div class="col event-search-item" data-search="<?= e($searchHay) ?>">
-        <div class="ev-card <?= $isCur ? 'is-current' : '' ?>">
+        <div class="ev-card <?= $isCur ? 'is-current' : '' ?> <?= !$canOpen ? 'opacity-75' : '' ?>">
           <div class="ev-card-banner"></div>
           <div class="p-3 d-flex flex-column flex-grow-1">
             <div class="d-flex align-items-start gap-3 mb-3">
@@ -370,6 +380,13 @@
                     <span class="badge bg-success" style="font-size:10px;"><i class="fas fa-star me-1"></i>Default</span>
                   <?php else: ?>
                     <span class="badge bg-secondary bg-opacity-25 text-dark" style="font-size:10px;">Arsip</span>
+                  <?php endif; ?>
+                  <?php if (!empty($is_admin)): ?>
+                    <?php if ($canOpen): ?>
+                      <span class="badge bg-primary" style="font-size:10px;"><i class="fas fa-user-check me-1"></i>Milik Anda</span>
+                    <?php else: ?>
+                      <span class="badge bg-light text-muted border" style="font-size:10px;"><i class="fas fa-lock me-1"></i>Hanya Lihat</span>
+                    <?php endif; ?>
                   <?php endif; ?>
                 </div>
                 <h6 class="fw-bold mb-0 text-dark" style="line-height:1.3;"><?= e($t->nama) ?></h6>
@@ -400,35 +417,41 @@
             </div>
 
             <div class="d-flex align-items-center justify-content-between gap-2 pt-2 border-top">
-              <div class="d-flex gap-1 flex-grow-1">
-                <?php if (!$isCur): ?>
-                  <a href="<?= site_url('turnamen/switch_to/' . $t->id) ?>" class="btn btn-sm btn-danger fw-semibold flex-grow-1">
-                    <i class="fas fa-exchange-alt me-1"></i>Beralih Sesi
-                  </a>
-                <?php else: ?>
-                  <a href="#cardEditIdentitas" class="btn btn-sm btn-outline-dark fw-semibold flex-grow-1">
-                    <i class="fas fa-sliders-h me-1"></i>Edit Identitas
-                  </a>
-                <?php endif; ?>
-                <?php if (!$t->is_active): ?>
-                  <a href="<?= site_url('turnamen/set_default/' . $t->id) ?>" class="btn btn-sm btn-light border" title="Jadikan Event Default">
-                    <i class="far fa-star text-warning"></i>
-                  </a>
-                <?php endif; ?>
-              </div>
-              <form method="post" action="<?= site_url('turnamen/delete/' . $t->id) ?>" class="d-inline"
-                    onsubmit="return openResetSecurityModal(this, 'PERINGATAN: Hapus total event <?= e($t->nama) ?> beserta SELURUH data peserta, undian, dan jadwalnya? Masukkan password akun login Anda untuk melanjutkan.', {
-                      headerClass: 'bg-danger text-white',
-                      title: 'Konfirmasi Hapus Event',
-                      label: 'Password Akun',
-                      btnClass: 'btn-danger',
-                      btnIcon: 'fas fa-trash-alt',
-                      btnText: 'Verifikasi & Hapus Event'
-                    })">
-                <button type="submit" class="btn btn-sm btn-light border text-danger" title="Hapus Event">
-                  <i class="fas fa-trash-alt"></i>
+              <?php if ($canOpen): ?>
+                <div class="d-flex gap-1 flex-grow-1">
+                  <?php if (!$isCur): ?>
+                    <a href="<?= site_url('turnamen/switch_to/' . $t->id) ?>" class="btn btn-sm btn-danger fw-semibold flex-grow-1">
+                      <i class="fas fa-exchange-alt me-1"></i>Beralih Sesi
+                    </a>
+                  <?php else: ?>
+                    <a href="#cardEditIdentitas" class="btn btn-sm btn-outline-dark fw-semibold flex-grow-1">
+                      <i class="fas fa-sliders-h me-1"></i>Edit Identitas
+                    </a>
+                  <?php endif; ?>
+                  <?php if (!empty($is_superadmin) && !$t->is_active): ?>
+                    <a href="<?= site_url('turnamen/set_default/' . $t->id) ?>" class="btn btn-sm btn-light border" title="Jadikan Event Default">
+                      <i class="far fa-star text-warning"></i>
+                    </a>
+                  <?php endif; ?>
+                </div>
+                <form method="post" action="<?= site_url('turnamen/delete/' . $t->id) ?>" class="d-inline"
+                      onsubmit="return openResetSecurityModal(this, 'PERINGATAN: Hapus total event <?= e($t->nama) ?> beserta SELURUH data peserta, undian, dan jadwalnya? Masukkan password akun login Anda untuk melanjutkan.', {
+                        headerClass: 'bg-danger text-white',
+                        title: 'Konfirmasi Hapus Event',
+                        label: 'Password Akun',
+                        btnClass: 'btn-danger',
+                        btnIcon: 'fas fa-trash-alt',
+                        btnText: 'Verifikasi & Hapus Event'
+                      })">
+                  <button type="submit" class="btn btn-sm btn-light border text-danger" title="Hapus Event">
+                    <i class="fas fa-trash-alt"></i>
+                  </button>
+                </form>
+              <?php else: ?>
+                <button type="button" class="btn btn-sm btn-light border text-muted w-100" disabled title="Anda hanya dapat membuka turnamen yang Anda buat sendiri">
+                  <i class="fas fa-lock me-1"></i>Tidak Dapat Dibuka (Bukan Milik Anda)
                 </button>
-              </form>
+              <?php endif; ?>
             </div>
           </div>
         </div>
@@ -453,8 +476,9 @@
         </thead>
         <tbody>
           <?php $no = 1; foreach ($all_turnamen as $t):
-            $isCur = ((int)$t->id === (int)$turnamen_id);
-            $st    = isset($tStats[(int)$t->id]) ? $tStats[(int)$t->id] : array('kontingen'=>0,'peserta'=>0,'partai'=>0);
+            $isCur   = ((int)$t->id === (int)$turnamen_id);
+            $canOpen = !empty($is_superadmin) || in_array((int)$t->id, $accIds, TRUE);
+            $st      = isset($tStats[(int)$t->id]) ? $tStats[(int)$t->id] : array('kontingen'=>0,'peserta'=>0,'partai'=>0);
             $searchHay = strtolower(trim($t->nama . ' ' . $t->tempat . ' ' . $t->tahun . ' ' . $t->technical_delegate));
           ?>
             <tr class="event-search-item <?= $isCur ? 'table-warning bg-opacity-25' : '' ?>" data-search="<?= e($searchHay) ?>">
@@ -477,21 +501,27 @@
                 <?= $t->is_active ? '<span class="badge bg-success">Default</span>' : '<span class="badge bg-light text-dark border">Arsip</span>' ?>
               </td>
               <td class="text-end">
-                <?php if (!$isCur): ?>
-                  <a href="<?= site_url('turnamen/switch_to/' . $t->id) ?>" class="btn btn-sm btn-outline-danger">Beralih</a>
+                <?php if ($canOpen): ?>
+                  <?php if (!$isCur): ?>
+                    <a href="<?= site_url('turnamen/switch_to/' . $t->id) ?>" class="btn btn-sm btn-outline-danger">Beralih</a>
+                  <?php endif; ?>
+                  <?php if (!empty($is_superadmin)): ?>
+                    <a href="<?= site_url('turnamen/set_default/' . $t->id) ?>" class="btn btn-sm btn-light border">Default</a>
+                  <?php endif; ?>
+                  <form method="post" action="<?= site_url('turnamen/delete/' . $t->id) ?>" class="d-inline"
+                        onsubmit="return openResetSecurityModal(this, 'PERINGATAN: Hapus total event <?= e($t->nama) ?> beserta SELURUH data peserta, undian, dan jadwalnya? Masukkan password akun login Anda untuk melanjutkan.', {
+                          headerClass: 'bg-danger text-white',
+                          title: 'Konfirmasi Hapus Event',
+                          label: 'Password Akun',
+                          btnClass: 'btn-danger',
+                          btnIcon: 'fas fa-trash',
+                          btnText: 'Verifikasi & Hapus Event'
+                        })">
+                    <button type="submit" class="btn btn-sm btn-light border text-danger" title="Hapus Event"><i class="fas fa-trash"></i></button>
+                  </form>
+                <?php else: ?>
+                  <span class="badge bg-light text-muted border"><i class="fas fa-lock me-1"></i>Bukan Milik Anda</span>
                 <?php endif; ?>
-                <a href="<?= site_url('turnamen/set_default/' . $t->id) ?>" class="btn btn-sm btn-light border">Default</a>
-                <form method="post" action="<?= site_url('turnamen/delete/' . $t->id) ?>" class="d-inline"
-                      onsubmit="return openResetSecurityModal(this, 'PERINGATAN: Hapus total event <?= e($t->nama) ?> beserta SELURUH data peserta, undian, dan jadwalnya? Masukkan password akun login Anda untuk melanjutkan.', {
-                        headerClass: 'bg-danger text-white',
-                        title: 'Konfirmasi Hapus Event',
-                        label: 'Password Akun',
-                        btnClass: 'btn-danger',
-                        btnIcon: 'fas fa-trash',
-                        btnText: 'Verifikasi & Hapus Event'
-                      })">
-                  <button type="submit" class="btn btn-sm btn-light border text-danger" title="Hapus Event"><i class="fas fa-trash"></i></button>
-                </form>
               </td>
             </tr>
           <?php endforeach; ?>

@@ -6,6 +6,10 @@ class Backup extends Admin_Controller
     public function __construct()
     {
         parent::__construct();
+        if (!$this->is_superadmin) {
+            $this->session->set_flashdata('error', 'Akses ditolak: Hanya Superadmin yang dapat mengakses Backup Database.');
+            redirect('dashboard');
+        }
     }
 
     private function get_backup_dir()

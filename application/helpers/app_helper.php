@@ -37,6 +37,7 @@ if (!function_exists('role_label')) {
     {
         $map = array(
             'superadmin'    => 'Superadmin',
+            'admin'         => 'Admin',
             'operator'      => 'Operator',
             'operator_skor' => 'Operator Skor',
             'viewer'        => 'Viewer',

@@ -3,6 +3,26 @@ defined('BASEPATH') OR exit('No direct script access allowed');
 
 class User_model extends CI_Model
 {
+    private static $role_enum_checked = FALSE;
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->ensure_role_enum();
+    }
+
+    public function ensure_role_enum()
+    {
+        if (self::$role_enum_checked) {
+            return;
+        }
+        self::$role_enum_checked = TRUE;
+        $col = $this->db->query("SHOW COLUMNS FROM `users` LIKE 'role'")->row();
+        if ($col && isset($col->Type) && strpos($col->Type, "'admin'") === FALSE) {
+            @$this->db->query("ALTER TABLE `users` MODIFY COLUMN `role` ENUM('superadmin','admin','operator','operator_skor','viewer') NOT NULL DEFAULT 'operator'");
+        }
+    }
+
     public function get_by_username($username)
     {
         return $this->db->get_where('users', array('username' => $username))->row();

@@ -351,15 +351,19 @@
         <a href="<?= site_url('turnamen') ?>" class="sidebar-link <?= nav_active('turnamen') ?>">
           <i class="fas fa-award"></i><span>Identitas Turnamen</span>
         </a>
-        <a href="<?= site_url('users') ?>" class="sidebar-link <?= nav_active('users') ?>">
-          <i class="fas fa-user-shield"></i><span>Kelola User</span>
-        </a>
+        <?php if (!empty($is_superadmin)): ?>
+          <a href="<?= site_url('users') ?>" class="sidebar-link <?= nav_active('users') ?>">
+            <i class="fas fa-user-shield"></i><span>Kelola User</span>
+          </a>
+        <?php endif; ?>
         <a href="<?= site_url('log-aksi') ?>" class="sidebar-link <?= nav_active(array('log-aksi', 'log_aksi')) ?>">
           <i class="fas fa-history"></i><span>Log Aksi</span>
         </a>
-        <a href="<?= site_url('backup') ?>" class="sidebar-link <?= nav_active('backup') ?>">
-          <i class="fas fa-database"></i><span>Backup Database</span>
-        </a>
+        <?php if (!empty($is_superadmin)): ?>
+          <a href="<?= site_url('backup') ?>" class="sidebar-link <?= nav_active('backup') ?>">
+            <i class="fas fa-database"></i><span>Backup Database</span>
+          </a>
+        <?php endif; ?>
       </div>
     </div>
   </nav>

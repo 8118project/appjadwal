@@ -3,16 +3,27 @@
     <button type="button" class="btn btn-sm btn-light border" id="sidebarToggle" title="Tampilkan / Sembunyikan Sidebar">
       <i class="fas fa-bars"></i>
     </button>
+    <?php
+      $accIds = isset($accessible_turnamen_ids) ? $accessible_turnamen_ids : array();
+      $canSwitchAny = (!empty($is_superadmin) || !empty($is_admin) || !empty($is_global_user));
+    ?>
     <form action="<?= site_url('switch-turnamen') ?>" method="post" class="d-flex align-items-center gap-2 mb-0" style="max-width: 460px; width: 100%;">
       <i class="fas fa-trophy text-primary d-none d-sm-inline"></i>
-      <select name="turnamen_id" class="form-select form-select-sm fw-medium" <?= !$is_global_user ? 'disabled title="Akun ini khusus untuk event ini"' : 'onchange="this.form.submit()"' ?>>
-        <?php foreach ($all_turnamen as $t): ?>
-          <option value="<?= $t->id ?>" <?= ($t->id == $turnamen_id) ? 'selected' : '' ?>>
-            <?= e($t->nama) ?> (<?= e($t->tahun) ?>)
+      <select name="turnamen_id" class="form-select form-select-sm fw-medium" <?= !$canSwitchAny ? 'disabled title="Akun ini khusus untuk event ini"' : 'onchange="this.form.submit()"' ?>>
+        <?php if (empty($active_turnamen)): ?>
+          <option value="" selected disabled>-- Belum ada turnamen milik Anda --</option>
+        <?php endif; ?>
+        <?php foreach ($all_turnamen as $t):
+          $canOpenT = !empty($is_superadmin) || in_array((int)$t->id, $accIds, TRUE);
+        ?>
+          <option value="<?= $t->id ?>" <?= ($t->id == $turnamen_id) ? 'selected' : '' ?> <?= !$canOpenT ? 'disabled' : '' ?>>
+            <?= e($t->nama) ?> (<?= e($t->tahun) ?>)<?= !$canOpenT ? ' [Bukan Milik Anda]' : '' ?>
           </option>
         <?php endforeach; ?>
       </select>
-      <?php if (!$is_global_user): ?>
+      <?php if (!empty($is_admin)): ?>
+        <span class="badge bg-light text-muted border small text-nowrap"><i class="fas fa-user-shield me-1"></i>Admin Event</span>
+      <?php elseif (!$is_global_user): ?>
         <span class="badge bg-light text-muted border small text-nowrap"><i class="fas fa-lock me-1"></i>Event Khusus</span>
       <?php endif; ?>
     </form>
@@ -54,7 +65,9 @@
       </button>
       <ul class="dropdown-menu dropdown-menu-end shadow-sm">
         <li class="dropdown-header small text-muted">Login sebagai <strong><?= e($current_user->username) ?></strong></li>
-        <li><a class="dropdown-item" href="<?= site_url('users') ?>"><i class="fas fa-user-cog me-2 text-muted"></i>Kelola User</a></li>
+        <?php if (!empty($is_superadmin)): ?>
+          <li><a class="dropdown-item" href="<?= site_url('users') ?>"><i class="fas fa-user-cog me-2 text-muted"></i>Kelola User</a></li>
+        <?php endif; ?>
         <li><hr class="dropdown-divider"></li>
         <li><a class="dropdown-item text-danger" href="<?= site_url('logout') ?>"><i class="fas fa-sign-out-alt me-2"></i>Logout</a></li>
       </ul>

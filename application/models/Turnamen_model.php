@@ -35,14 +35,21 @@ class Turnamen_model extends CI_Model
         if (!$kopTplExists) {
             @$this->db->query("ALTER TABLE `turnamen` ADD COLUMN `kop_template` VARCHAR(40) NOT NULL DEFAULT 'classic_ipsi'");
         }
+        $createdByExists = $this->db->query("SHOW COLUMNS FROM `turnamen` LIKE 'created_by'")->row();
+        if (!$createdByExists) {
+            @$this->db->query("ALTER TABLE `turnamen` ADD COLUMN `created_by` INT(10) UNSIGNED DEFAULT NULL");
+        }
     }
 
     public function get_all()
     {
-        return $this->db->order_by('is_active', 'DESC')
-            ->order_by('tahun', 'DESC')
-            ->order_by('id', 'DESC')
-            ->get('turnamen')->result();
+        return $this->db->select('turnamen.*, u.nama_lengkap AS creator_name, u.username AS creator_username')
+            ->from('turnamen')
+            ->join('users u', 'u.id = turnamen.created_by', 'left')
+            ->order_by('turnamen.is_active', 'DESC')
+            ->order_by('turnamen.tahun', 'DESC')
+            ->order_by('turnamen.id', 'DESC')
+            ->get()->result();
     }
 
     public function get_by_id($id)

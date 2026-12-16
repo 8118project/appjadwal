@@ -16,7 +16,10 @@ class Admin_Controller extends MY_Controller
     protected $active_turnamen;
     protected $turnamen_id;
     protected $all_turnamen = array();
+    protected $accessible_turnamen_ids = array();
     protected $is_global_user = TRUE;
+    protected $is_superadmin = FALSE;
+    protected $is_admin = FALSE;
     protected $is_turnamen_locked = FALSE;
 
     public function __construct()
@@ -28,45 +31,121 @@ class Admin_Controller extends MY_Controller
         }
 
         $scoped_tid = $this->session->userdata('user_turnamen_id');
-        $this->is_global_user = empty($scoped_tid);
+        $role = strtolower((string)$this->session->userdata('role'));
+        $this->is_superadmin  = ($role === 'superadmin');
+        $this->is_admin       = ($role === 'admin');
+        $this->is_global_user = $this->is_superadmin || (!$this->is_admin && empty($scoped_tid));
 
         $this->current_user = (object) array(
-            'id'           => $this->session->userdata('user_id'),
+            'id'           => (int)$this->session->userdata('user_id'),
             'username'     => $this->session->userdata('username'),
             'nama_lengkap' => $this->session->userdata('nama_lengkap'),
-            'role'         => $this->session->userdata('role'),
+            'role'         => $role,
             'turnamen_id'  => $scoped_tid ? (int)$scoped_tid : null,
         );
 
         $this->load->model('Turnamen_model');
         $this->load->model('Log_model');
 
-        if ($this->is_global_user) {
-            // Superadmin / Global user bisa akses dan switch semua event
+        if ($this->is_superadmin) {
+            // Super Admin: akses penuh ke semua turnamen & seluruh fitur
             $this->all_turnamen = $this->Turnamen_model->get_all();
-            $session_tid = $this->session->userdata('active_turnamen_id');
-            if ($session_tid) {
+            foreach ($this->all_turnamen as $t) {
+                $this->accessible_turnamen_ids[] = (int)$t->id;
+            }
+            $session_tid = (int)$this->session->userdata('active_turnamen_id');
+            if ($session_tid > 0) {
                 $this->active_turnamen = $this->Turnamen_model->get_by_id($session_tid);
             }
             if (!$this->active_turnamen) {
                 $this->active_turnamen = $this->Turnamen_model->get_default();
                 if ($this->active_turnamen) {
-                    $this->session->set_userdata('active_turnamen_id', $this->active_turnamen->id);
+                    $this->session->set_userdata('active_turnamen_id', (int)$this->active_turnamen->id);
+                }
+            }
+        } elseif ($this->is_admin) {
+            // Admin: bisa melihat SEMUA daftar turnamen, tapi hanya boleh membuka turnamen yang dia buat sendiri
+            $this->all_turnamen = $this->Turnamen_model->get_all();
+            $firstOwned = null;
+            foreach ($this->all_turnamen as $t) {
+                if ($this->can_access_turnamen($t)) {
+                    $this->accessible_turnamen_ids[] = (int)$t->id;
+                    if ($firstOwned === null) {
+                        $firstOwned = $t;
+                    }
+                }
+            }
+            $session_tid = (int)$this->session->userdata('active_turnamen_id');
+            if ($session_tid > 0 && in_array($session_tid, $this->accessible_turnamen_ids, TRUE)) {
+                $this->active_turnamen = $this->Turnamen_model->get_by_id($session_tid);
+            }
+            if (!$this->active_turnamen && $firstOwned) {
+                $this->active_turnamen = $firstOwned;
+                $this->session->set_userdata('active_turnamen_id', (int)$firstOwned->id);
+            } elseif (!$this->active_turnamen) {
+                $this->session->unset_userdata('active_turnamen_id');
+            }
+        } elseif ($this->is_global_user) {
+            $this->all_turnamen = $this->Turnamen_model->get_all();
+            foreach ($this->all_turnamen as $t) {
+                $this->accessible_turnamen_ids[] = (int)$t->id;
+            }
+            $session_tid = (int)$this->session->userdata('active_turnamen_id');
+            if ($session_tid > 0) {
+                $this->active_turnamen = $this->Turnamen_model->get_by_id($session_tid);
+            }
+            if (!$this->active_turnamen) {
+                $this->active_turnamen = $this->Turnamen_model->get_default();
+                if ($this->active_turnamen) {
+                    $this->session->set_userdata('active_turnamen_id', (int)$this->active_turnamen->id);
                 }
             }
         } else {
             // User khusus 1 event: dikunci hanya ke event miliknya
             $this->active_turnamen = $this->Turnamen_model->get_by_id($scoped_tid);
             $this->all_turnamen    = $this->active_turnamen ? array($this->active_turnamen) : array();
+            if ($this->active_turnamen) {
+                $this->accessible_turnamen_ids[] = (int)$this->active_turnamen->id;
+            }
             $this->session->set_userdata('active_turnamen_id', (int)$scoped_tid);
         }
 
         $this->turnamen_id = $this->active_turnamen ? (int)$this->active_turnamen->id : 0;
         $this->is_turnamen_locked = ($this->active_turnamen && !empty($this->active_turnamen->is_locked));
 
+        // Jika Admin belum punya turnamen sendiri, arahkan ke halaman Turnamen untuk membuat turnamen baru
+        $currentCtrl = strtolower((string)$this->router->fetch_class());
+        if ($this->is_admin && $this->turnamen_id === 0 && !in_array($currentCtrl, array('turnamen', 'auth'), TRUE)) {
+            $this->session->set_flashdata('error', 'Anda belum memiliki turnamen. Buat turnamen baru terlebih dahulu untuk mulai mengelola jadwal & peserta.');
+            redirect('turnamen');
+        }
+
         if ($this->is_turnamen_locked) {
             $this->enforce_turnamen_lock_guard();
         }
+    }
+
+    protected function can_access_turnamen($turnamen)
+    {
+        if (!$turnamen) {
+            return FALSE;
+        }
+        if ($this->is_superadmin) {
+            return TRUE;
+        }
+        if ($this->is_admin) {
+            if (!empty($turnamen->created_by) && (int)$turnamen->created_by === (int)$this->current_user->id) {
+                return TRUE;
+            }
+            if (!empty($this->current_user->turnamen_id) && (int)$turnamen->id === (int)$this->current_user->turnamen_id) {
+                return TRUE;
+            }
+            return FALSE;
+        }
+        if ($this->is_global_user) {
+            return TRUE;
+        }
+        return !empty($this->current_user->turnamen_id) && (int)$turnamen->id === (int)$this->current_user->turnamen_id;
     }
 
     protected function enforce_turnamen_lock_guard()
@@ -111,12 +190,15 @@ class Admin_Controller extends MY_Controller
 
     protected function render($view, $data = array())
     {
-        $data['current_user']       = $this->current_user;
-        $data['active_turnamen']    = $this->active_turnamen;
-        $data['turnamen_id']        = $this->turnamen_id;
-        $data['all_turnamen']       = $this->all_turnamen;
-        $data['is_global_user']     = $this->is_global_user;
-        $data['is_turnamen_locked'] = $this->is_turnamen_locked;
+        $data['current_user']            = $this->current_user;
+        $data['active_turnamen']         = $this->active_turnamen;
+        $data['turnamen_id']             = $this->turnamen_id;
+        $data['all_turnamen']            = $this->all_turnamen;
+        $data['accessible_turnamen_ids'] = $this->accessible_turnamen_ids;
+        $data['is_global_user']          = $this->is_global_user;
+        $data['is_superadmin']           = $this->is_superadmin;
+        $data['is_admin']                = $this->is_admin;
+        $data['is_turnamen_locked']      = $this->is_turnamen_locked;
         $data['sidebar_jadwal_nav'] = $this->build_sidebar_jadwal_nav();
         if (!isset($data['page_title'])) {
             $data['page_title'] = 'Dashboard';

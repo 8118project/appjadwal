@@ -42,10 +42,18 @@ class Turnamen extends Admin_Controller
     {
         $id = (int)$this->input->post('id');
 
-        // Jika user dikunci ke 1 event, hanya boleh edit event miliknya sendiri
-        if (!$this->is_global_user && $id !== $this->turnamen_id) {
-            $this->session->set_flashdata('error', 'Anda tidak memiliki izin membuat atau mengubah event lain.');
-            redirect('turnamen');
+        // Validasi izin buat/edit turnamen
+        if ($id === 0) {
+            if (!$this->is_superadmin && !$this->is_admin && !$this->is_global_user) {
+                $this->session->set_flashdata('error', 'Anda tidak memiliki izin membuat turnamen baru.');
+                redirect('turnamen');
+            }
+        } else {
+            $targetRow = $this->Turnamen_model->get_by_id($id);
+            if (!$targetRow || !$this->can_access_turnamen($targetRow)) {
+                $this->session->set_flashdata('error', 'Akses ditolak: Anda hanya dapat mengubah turnamen yang Anda buat sendiri.');
+                redirect('turnamen');
+            }
         }
 
         $kopTplRaw = trim((string)$this->input->post('kop_template', TRUE));
@@ -122,6 +130,7 @@ class Turnamen extends Admin_Controller
                 $this->session->set_flashdata('success', 'Identitas & logo event berhasil diperbarui.');
             }
         } else {
+            $payload['created_by'] = (int)$this->current_user->id;
             $new_id = $this->Turnamen_model->create($payload);
             $this->session->set_userdata('active_turnamen_id', $new_id);
             $this->turnamen_id = $new_id;
@@ -138,11 +147,11 @@ class Turnamen extends Admin_Controller
         if ($slot < 1 || $slot > 3) {
             redirect('turnamen');
         }
-        if (!$this->is_global_user && $id !== $this->turnamen_id) {
+        $row = $this->Turnamen_model->get_by_id($id);
+        if (!$row || !$this->can_access_turnamen($row)) {
             $this->session->set_flashdata('error', 'Anda tidak memiliki izin mengubah event lain.');
             redirect('turnamen');
         }
-        $row = $this->Turnamen_model->get_by_id($id);
         $field = 'logo_' . $slot;
         if ($row && !empty($row->$field)) {
             $oldFile = FCPATH . ltrim($row->$field, '/');
@@ -158,21 +167,23 @@ class Turnamen extends Admin_Controller
 
     public function switch_to($id)
     {
-        if (!$this->is_global_user) {
+        $row = $this->Turnamen_model->get_by_id($id);
+        if (!$row) {
             redirect('turnamen');
         }
-        $row = $this->Turnamen_model->get_by_id($id);
-        if ($row) {
-            $this->session->set_userdata('active_turnamen_id', (int)$id);
-            $this->session->set_flashdata('success', 'Beralih ke event: ' . $row->nama);
+        if (!$this->can_access_turnamen($row)) {
+            $this->session->set_flashdata('error', 'Akses ditolak: Anda hanya dapat membuka turnamen yang Anda buat sendiri.');
+            redirect('turnamen');
         }
+        $this->session->set_userdata('active_turnamen_id', (int)$id);
+        $this->session->set_flashdata('success', 'Beralih ke event: ' . $row->nama);
         redirect('turnamen');
     }
 
     public function set_default($id)
     {
-        if (!$this->is_global_user) {
-            $this->session->set_flashdata('error', 'Hanya Superadmin Global yang dapat mengubah default sistem.');
+        if (!$this->is_superadmin) {
+            $this->session->set_flashdata('error', 'Hanya Superadmin yang dapat mengubah default sistem.');
             redirect('turnamen');
         }
         $row = $this->Turnamen_model->get_by_id($id);
@@ -219,8 +230,9 @@ class Turnamen extends Admin_Controller
 
     public function delete($id)
     {
-        if (!$this->is_global_user) {
-            $this->session->set_flashdata('error', 'Hanya Superadmin Global yang dapat menghapus event.');
+        $row = $this->Turnamen_model->get_by_id($id);
+        if (!$row || !$this->can_access_turnamen($row) || (!$this->is_superadmin && !$this->is_admin)) {
+            $this->session->set_flashdata('error', 'Akses ditolak: Anda hanya dapat menghapus turnamen yang Anda buat sendiri.');
             redirect('turnamen');
         }
         if ($this->input->method() !== 'post') {
@@ -233,11 +245,10 @@ class Turnamen extends Admin_Controller
             $this->session->set_flashdata('error', 'Password akun salah! Penghapusan event dibatalkan.');
             redirect('turnamen');
         }
-        if (count($this->all_turnamen) <= 1) {
+        if ($this->is_superadmin && count($this->all_turnamen) <= 1) {
             $this->session->set_flashdata('error', 'Minimal harus ada 1 event di sistem.');
             redirect('turnamen');
         }
-        $row = $this->Turnamen_model->get_by_id($id);
         if ($row) {
             if (!empty($row->is_locked)) {
                 $this->session->set_flashdata('error', 'Event "' . $row->nama . '" sedang TERKUNCI. Buka kunci terlebih dahulu sebelum menghapus event.');
