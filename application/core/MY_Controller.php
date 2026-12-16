@@ -1,0 +1,210 @@
+<?php
+defined('BASEPATH') OR exit('No direct script access allowed');
+
+class MY_Controller extends CI_Controller
+{
+    public function __construct()
+    {
+        parent::__construct();
+        date_default_timezone_set('Asia/Jakarta');
+    }
+}
+
+class Admin_Controller extends MY_Controller
+{
+    protected $current_user;
+    protected $active_turnamen;
+    protected $turnamen_id;
+    protected $all_turnamen = array();
+    protected $is_global_user = TRUE;
+    protected $is_turnamen_locked = FALSE;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        if (!$this->session->userdata('logged_in')) {
+            redirect('login');
+        }
+
+        $scoped_tid = $this->session->userdata('user_turnamen_id');
+        $this->is_global_user = empty($scoped_tid);
+
+        $this->current_user = (object) array(
+            'id'           => $this->session->userdata('user_id'),
+            'username'     => $this->session->userdata('username'),
+            'nama_lengkap' => $this->session->userdata('nama_lengkap'),
+            'role'         => $this->session->userdata('role'),
+            'turnamen_id'  => $scoped_tid ? (int)$scoped_tid : null,
+        );
+
+        $this->load->model('Turnamen_model');
+        $this->load->model('Log_model');
+
+        if ($this->is_global_user) {
+            // Superadmin / Global user bisa akses dan switch semua event
+            $this->all_turnamen = $this->Turnamen_model->get_all();
+            $session_tid = $this->session->userdata('active_turnamen_id');
+            if ($session_tid) {
+                $this->active_turnamen = $this->Turnamen_model->get_by_id($session_tid);
+            }
+            if (!$this->active_turnamen) {
+                $this->active_turnamen = $this->Turnamen_model->get_default();
+                if ($this->active_turnamen) {
+                    $this->session->set_userdata('active_turnamen_id', $this->active_turnamen->id);
+                }
+            }
+        } else {
+            // User khusus 1 event: dikunci hanya ke event miliknya
+            $this->active_turnamen = $this->Turnamen_model->get_by_id($scoped_tid);
+            $this->all_turnamen    = $this->active_turnamen ? array($this->active_turnamen) : array();
+            $this->session->set_userdata('active_turnamen_id', (int)$scoped_tid);
+        }
+
+        $this->turnamen_id = $this->active_turnamen ? (int)$this->active_turnamen->id : 0;
+        $this->is_turnamen_locked = ($this->active_turnamen && !empty($this->active_turnamen->is_locked));
+
+        if ($this->is_turnamen_locked) {
+            $this->enforce_turnamen_lock_guard();
+        }
+    }
+
+    protected function enforce_turnamen_lock_guard()
+    {
+        $ctrl   = strtolower((string)$this->router->fetch_class());
+        $method = strtolower((string)$this->router->fetch_method());
+
+        $blocked = array(
+            'pool'       => array('save'),
+            'lotting'    => array('generate', 'reset'),
+            'jadwal'     => array(
+                'lotting', 'reset_lotting', 'apply_scheme', 'generate', 'reset',
+                'save_distribution', 'apply_recommendation', 'set_gelanggang_count',
+                'save_rumpun', 'reorder', 'toggle_lock',
+            ),
+            'peserta'    => array('save', 'delete', 'clear_all', 'import_csv'),
+            'kategori'   => array('save', 'delete'),
+            'kontingen'  => array('save', 'delete', 'save_atlet'),
+            'gelanggang' => array('save', 'quick_create', 'delete'),
+        );
+
+        if (!isset($blocked[$ctrl]) || !in_array($method, $blocked[$ctrl], TRUE)) {
+            return;
+        }
+
+        $this->log_aksi('LOCKED_ACTION_BLOCKED', 'turnamen', $this->turnamen_id, 'Aksi diblokir karena turnamen terkunci: ' . $ctrl . '/' . $method);
+        $msg = 'Turnamen ini sedang TERKUNCI! Buka kunci terlebih dahulu menggunakan password login (klik tombol Terkunci di pojok kanan atas) sebelum melakukan perubahan.';
+
+        if ($this->input->is_ajax_request() || ($ctrl === 'jadwal' && $method === 'reorder')) {
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(array('ok' => FALSE, 'msg' => $msg));
+            exit;
+        }
+
+        $this->session->set_flashdata('error', $msg);
+        $ref = (string)$this->input->server('HTTP_REFERER');
+        if ($ref !== '' && strpos($ref, base_url()) === 0) {
+            redirect($ref);
+        }
+        redirect($ctrl);
+    }
+
+    protected function render($view, $data = array())
+    {
+        $data['current_user']       = $this->current_user;
+        $data['active_turnamen']    = $this->active_turnamen;
+        $data['turnamen_id']        = $this->turnamen_id;
+        $data['all_turnamen']       = $this->all_turnamen;
+        $data['is_global_user']     = $this->is_global_user;
+        $data['is_turnamen_locked'] = $this->is_turnamen_locked;
+        $data['sidebar_jadwal_nav'] = $this->build_sidebar_jadwal_nav();
+        if (!isset($data['page_title'])) {
+            $data['page_title'] = 'Dashboard';
+        }
+
+        $this->load->view('layouts/admin_header', $data);
+        $this->load->view('layouts/admin_sidebar', $data);
+        $this->load->view('layouts/admin_topbar', $data);
+        $this->load->view($view, $data);
+        $this->load->view('layouts/admin_footer', $data);
+    }
+
+    protected function build_sidebar_jadwal_nav()
+    {
+        $nav = array(
+            'TANDING' => array('PRESTASI' => array(), 'PEMULA' => array()),
+            'SENI'    => array('PRESTASI' => array(), 'PEMULA' => array()),
+        );
+        if (!$this->turnamen_id || !$this->db->table_exists('ps_kategori')) {
+            return $nav;
+        }
+        $hasPartaiTbl = $this->db->table_exists('ps_partai');
+        if ($hasPartaiTbl) {
+            $rows = $this->db
+                ->select('k.jenis, k.sub_kategori, k.jenjang, COUNT(pt.id) AS total_partai')
+                ->from('ps_kategori k')
+                ->join('ps_partai pt', 'pt.kategori_id = k.id AND pt.turnamen_id = k.turnamen_id', 'left')
+                ->where('k.turnamen_id', (int)$this->turnamen_id)
+                ->group_by(array('k.jenis', 'k.sub_kategori', 'k.jenjang'))
+                ->order_by('k.jenjang', 'ASC')
+                ->get()
+                ->result();
+        } else {
+            $rows = $this->db
+                ->select('jenis, sub_kategori, jenjang, 0 AS total_partai', FALSE)
+                ->from('ps_kategori')
+                ->where('turnamen_id', (int)$this->turnamen_id)
+                ->group_by(array('jenis', 'sub_kategori', 'jenjang'))
+                ->order_by('jenjang', 'ASC')
+                ->get()
+                ->result();
+        }
+
+        foreach ($rows as $r) {
+            $jenj = trim((string)$r->jenjang);
+            if ($jenj === '') continue;
+            $katKey = ($r->jenis === 'SENI') ? 'SENI' : 'TANDING';
+            $isPrestasi = ($r->jenis === 'TANDING_PRESTASI') || (strtoupper((string)$r->sub_kategori) === 'PRESTASI');
+            $lvlKey = $isPrestasi ? 'PRESTASI' : 'PEMULA';
+
+            if (!isset($nav[$katKey][$lvlKey][$jenj])) {
+                $nav[$katKey][$lvlKey][$jenj] = 0;
+            }
+            $nav[$katKey][$lvlKey][$jenj] += (int)$r->total_partai;
+        }
+        foreach ($nav as $k => $lvls) {
+            foreach ($lvls as $l => $jMap) {
+                ksort($nav[$k][$l]);
+            }
+        }
+        return $nav;
+    }
+
+    protected function verify_reset_code($code)
+    {
+        $code = (string)$code;
+        if ($code === '' || empty($this->current_user->id)) {
+            return FALSE;
+        }
+        $this->load->model('User_model');
+        $user = $this->User_model->get_by_id($this->current_user->id);
+        if (!$user || (int)$user->is_active !== 1) {
+            return FALSE;
+        }
+        return password_verify($code, $user->password);
+    }
+
+    protected function log_aksi($aksi, $tabel = '', $record_id = null, $detail = '')
+    {
+        $this->Log_model->add(array(
+            'turnamen_id' => $this->turnamen_id ?: null,
+            'user_id'     => $this->current_user->id,
+            'username'    => $this->current_user->username,
+            'aksi'        => $aksi,
+            'tabel'       => $tabel,
+            'record_id'   => $record_id,
+            'detail'      => $detail,
+            'ip_address'  => $this->input->ip_address(),
+        ));
+    }
+}
