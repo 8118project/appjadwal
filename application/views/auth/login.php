@@ -226,6 +226,13 @@
           <p class="login-sub">Super Admin &middot; Admin Turnamen &middot; Operator</p>
         </div>
 
+        <?php if (!empty($expired_msg)): ?>
+          <div class="login-alert" style="background:rgba(245,158,11,0.14);border-color:rgba(251,191,36,0.45);color:#fde68a;" role="alert">
+            <i class="fas fa-clock flex-shrink-0"></i>
+            <span><?= e($expired_msg) ?></span>
+          </div>
+        <?php endif; ?>
+
         <?php if (!empty($error)): ?>
           <div class="login-alert" role="alert">
             <i class="fas fa-circle-exclamation flex-shrink-0"></i>

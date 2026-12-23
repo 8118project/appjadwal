@@ -395,6 +395,10 @@ $config['sess_match_ip'] = FALSE;
 $config['sess_time_to_update'] = 300;
 $config['sess_regenerate_destroy'] = FALSE;
 
+// Batas waktu sesi login (detik): wajib relogin jika idle > 30 menit atau total login > 8 jam
+$config['auth_idle_timeout'] = 1800;
+$config['auth_max_session_lifetime'] = 28800;
+
 /*
 |--------------------------------------------------------------------------
 | Cookie Related Variables

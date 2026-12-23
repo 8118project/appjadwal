@@ -17,12 +17,22 @@ class Auth extends MY_Controller
         }
 
         $data['error'] = '';
+        $data['expired_msg'] = '';
+        $expired = trim((string)$this->input->get('expired', TRUE));
+        if ($expired === 'idle') {
+            $idle_min = round(((int)$this->config->item('auth_idle_timeout') ?: 1800) / 60);
+            $data['expired_msg'] = "Sesi login Anda berakhir karena tidak ada aktivitas selama {$idle_min} menit. Silakan login ulang.";
+        } elseif ($expired === 'max') {
+            $data['expired_msg'] = 'Batas waktu sesi login Anda telah habis. Silakan login ulang untuk melanjutkan.';
+        }
+
         if ($this->input->method() === 'post') {
             $username = trim((string)$this->input->post('username', TRUE));
             $password = (string)$this->input->post('password');
 
             $user = $this->User_model->get_by_username($username);
             if ($user && (int)$user->is_active === 1 && password_verify($password, $user->password)) {
+                $now = time();
                 $this->session->set_userdata(array(
                     'logged_in'        => TRUE,
                     'user_id'          => $user->id,
@@ -30,6 +40,8 @@ class Auth extends MY_Controller
                     'nama_lengkap'     => $user->nama_lengkap,
                     'role'             => $user->role,
                     'user_turnamen_id' => $user->turnamen_id ? (int)$user->turnamen_id : null,
+                    'login_at'         => $now,
+                    'last_activity'    => $now,
                 ));
                 if ($user->turnamen_id) {
                     $this->session->set_userdata('active_turnamen_id', (int)$user->turnamen_id);
@@ -42,11 +54,24 @@ class Auth extends MY_Controller
                     'aksi'        => 'LOGIN',
                     'tabel'       => 'users',
                     'record_id'   => $user->id,
-                    'detail'      => 'Login ke panel admin',
+                    'detail'      => 'Login ke panel admin (role: ' . $user->role . ')',
                     'ip_address'  => $this->input->ip_address(),
                 ));
                 redirect('dashboard');
             } else {
+                $reason = !$user
+                    ? 'username tidak ditemukan'
+                    : ((int)$user->is_active !== 1 ? 'akun tidak aktif' : 'password salah');
+                $this->Log_model->add(array(
+                    'turnamen_id' => ($user && !empty($user->turnamen_id)) ? (int)$user->turnamen_id : null,
+                    'user_id'     => null,
+                    'username'    => $username !== '' ? $username : '(kosong)',
+                    'aksi'        => 'LOGIN_FAILED',
+                    'tabel'       => 'users',
+                    'record_id'   => $user ? (int)$user->id : null,
+                    'detail'      => 'Percobaan login gagal (' . $reason . ')',
+                    'ip_address'  => $this->input->ip_address(),
+                ));
                 $data['error'] = 'Username atau password salah, atau akun tidak aktif.';
             }
         }

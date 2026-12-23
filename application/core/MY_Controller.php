@@ -30,6 +30,64 @@ class Admin_Controller extends MY_Controller
             redirect('login');
         }
 
+        // Cek batas waktu sesi (idle timeout & batas maksimal sesi login -> wajib relogin)
+        $now          = time();
+        $idle_timeout = (int)$this->config->item('auth_idle_timeout');
+        if ($idle_timeout <= 0) {
+            $idle_timeout = 1800; // default 30 menit
+        }
+        $max_lifetime = (int)$this->config->item('auth_max_session_lifetime');
+        if ($max_lifetime <= 0) {
+            $max_lifetime = 28800; // default 8 jam
+        }
+
+        $last_activity = (int)$this->session->userdata('last_activity');
+        $login_at      = (int)$this->session->userdata('login_at');
+        $expired_reason = '';
+        if ($last_activity > 0 && ($now - $last_activity) > $idle_timeout) {
+            $expired_reason = 'idle';
+        } elseif ($login_at > 0 && ($now - $login_at) > $max_lifetime) {
+            $expired_reason = 'max';
+        }
+
+        if ($expired_reason !== '') {
+            $this->load->model('Log_model');
+            $exp_tid = $this->session->userdata('active_turnamen_id') ?: $this->session->userdata('user_turnamen_id');
+            $exp_detail = ($expired_reason === 'idle')
+                ? 'Sesi berakhir otomatis (tidak ada aktivitas melebihi ' . round($idle_timeout / 60) . ' menit)'
+                : 'Sesi berakhir otomatis (batas waktu login maksimal ' . round($max_lifetime / 3600, 1) . ' jam tercapai)';
+            $this->Log_model->add(array(
+                'turnamen_id' => $exp_tid ? (int)$exp_tid : null,
+                'user_id'     => (int)$this->session->userdata('user_id') ?: null,
+                'username'    => (string)$this->session->userdata('username'),
+                'aksi'        => 'SESSION_EXPIRED',
+                'tabel'       => 'users',
+                'record_id'   => (int)$this->session->userdata('user_id') ?: null,
+                'detail'      => $exp_detail,
+                'ip_address'  => $this->input->ip_address(),
+            ));
+            $this->session->sess_destroy();
+
+            if ($this->input->is_ajax_request()) {
+                header('HTTP/1.1 401 Unauthorized');
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(array(
+                    'ok'              => FALSE,
+                    'session_expired' => TRUE,
+                    'msg'             => 'Sesi login Anda telah berakhir. Silakan login ulang.',
+                    'redirect'        => site_url('login?expired=' . $expired_reason),
+                ));
+                exit;
+            }
+            redirect('login?expired=' . $expired_reason);
+        }
+
+        // Perbarui waktu aktivitas terakhir
+        $this->session->set_userdata('last_activity', $now);
+        if ($login_at <= 0) {
+            $this->session->set_userdata('login_at', $now);
+        }
+
         $scoped_tid = $this->session->userdata('user_turnamen_id');
         $role = strtolower((string)$this->session->userdata('role'));
         $this->is_superadmin  = ($role === 'superadmin');
