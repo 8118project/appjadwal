@@ -553,9 +553,13 @@ class Jadwal_xlsx
             // Pre-map nomor baris Excel (A{row}) tiap partai untuk rumus =A{row} pada PEMENANG PARTAI!
             $shFeederMap  = isset($sh['feeder_no_map']) ? $sh['feeder_no_map'] : array();
             $feederRowMap = array();
+            $partaiRowMap = array();
             $simRow = $rNum;
             foreach ($sh['rows'] as $row) {
                 $topRowIdx = $simRow + 1;
+                if ((int)$row->_exp_no > 0 && !isset($partaiRowMap[(int)$row->_exp_no])) {
+                    $partaiRowMap[(int)$row->_exp_no] = $topRowIdx;
+                }
                 if ((int)$row->bracket_pos > 0) {
                     $fKey = (int)$row->kategori_id . '_' . max(1, (int)$row->pool_no) . '_' . max(1, (int)$row->babak_order) . '_' . (int)$row->bracket_pos;
                     $feederRowMap[$fKey] = $topRowIdx;
@@ -564,17 +568,21 @@ class Jadwal_xlsx
             }
 
             foreach ($sh['rows'] as $row) {
-                $babakClean = preg_replace('/\s+Pool\s+\d+$/i', '', trim((string)$row->babak));
-                $babakUpper = strtoupper($babakClean);
-                if (strpos($babakUpper, 'PERTIGAPULUHDUA') !== FALSE) $babakDisplay = '1/32 Final';
-                elseif (strpos($babakUpper, 'PERENAMBELAS') !== FALSE) $babakDisplay = '1/16 Final';
-                elseif (strpos($babakUpper, 'PERDELAPAN') !== FALSE) $babakDisplay = '1/8 Final';
-                elseif (strpos($babakUpper, 'PEREMPAT') !== FALSE) $babakDisplay = '1/4 Final';
-                elseif (strpos($babakUpper, 'SEMI FINAL') !== FALSE) $babakDisplay = 'Semi Final';
-                elseif ($babakUpper === 'FINAL') $babakDisplay = 'Final';
-                else $babakDisplay = ucwords(strtolower($babakClean));
+                if (isset($row->_raw_babak)) {
+                    $babakDisplay = trim((string)$row->_raw_babak);
+                } else {
+                    $babakClean = preg_replace('/\s+Pool\s+\d+$/i', '', trim((string)$row->babak));
+                    $babakUpper = strtoupper($babakClean);
+                    if (strpos($babakUpper, 'PERTIGAPULUHDUA') !== FALSE) $babakDisplay = '1/32 Final';
+                    elseif (strpos($babakUpper, 'PERENAMBELAS') !== FALSE) $babakDisplay = '1/16 Final';
+                    elseif (strpos($babakUpper, 'PERDELAPAN') !== FALSE) $babakDisplay = '1/8 Final';
+                    elseif (strpos($babakUpper, 'PEREMPAT') !== FALSE) $babakDisplay = '1/4 Final';
+                    elseif (strpos($babakUpper, 'SEMI FINAL') !== FALSE) $babakDisplay = 'Semi Final';
+                    elseif ($babakUpper === 'FINAL') $babakDisplay = 'Final';
+                    else $babakDisplay = ucwords(strtolower($babakClean));
+                }
 
-                $parseCorner = function($side, $pid, $rawLabel, $kontDb) use ($row, $shFeederMap, $feederRowMap) {
+                $parseCorner = function($side, $pid, $rawLabel, $kontDb) use ($row, $shFeederMap, $feederRowMap, $partaiRowMap) {
                     $raw = trim((string)$rawLabel);
                     if (empty($pid) && stripos($raw, 'Pemenang') !== FALSE) {
                         $prevOrder = max(1, (int)$row->babak_order) - 1;
@@ -587,6 +595,20 @@ class Jadwal_xlsx
                                 'top'         => 'PEMENANG PARTAI',
                                 'bot'         => (string)$cached,
                                 'bot_formula' => 'A' . $feederRowMap[$fKey],
+                            );
+                        }
+                        // Dukungan Jadwal External: "PEMENANG PARTAI 1" atau kontingen berisi angka nomor partai
+                        $refPartaiNo = 0;
+                        if (preg_match('/(\d+)/', $raw, $mp)) {
+                            $refPartaiNo = (int)$mp[1];
+                        } elseif (is_numeric(trim((string)$kontDb)) && (int)$kontDb > 0) {
+                            $refPartaiNo = (int)$kontDb;
+                        }
+                        if ($refPartaiNo > 0) {
+                            return array(
+                                'top'         => 'PEMENANG PARTAI',
+                                'bot'         => (string)$refPartaiNo,
+                                'bot_formula' => isset($partaiRowMap[$refPartaiNo]) ? ('A' . $partaiRowMap[$refPartaiNo]) : null,
                             );
                         }
                         return array('top' => 'PEMENANG PARTAI', 'bot' => '-', 'bot_formula' => null);
@@ -606,17 +628,25 @@ class Jadwal_xlsx
                 $biru  = $parseCorner('biru', $row->sudut_biru_id, $row->sudut_biru_label, $row->biru_kontingen_nama);
                 $merah = $parseCorner('merah', $row->sudut_merah_id, $row->sudut_merah_label, $row->merah_kontingen_nama);
 
-                $totalPoolsKat = isset($kat_pool_set[(int)$row->kategori_id]) ? count($kat_pool_set[(int)$row->kategori_id]) : 1;
-                $kParts = array();
-                if (!empty($row->kategori_jenjang)) $kParts[] = '(' . strtoupper(trim((string)$row->kategori_jenjang)) . ')';
-                $kNamaTxt = trim((string)$row->kategori_nama);
-                $kParts[] = strtoupper($kNamaTxt);
-                if (!empty($row->kategori_gender) && stripos($kNamaTxt, $row->kategori_gender) === FALSE) $kParts[] = strtoupper(trim((string)$row->kategori_gender));
-                if ($totalPoolsKat > 1) $kParts[] = 'POOL ' . max(1, (int)$row->pool_no);
-                $katTop = implode(' ', $kParts);
+                if (isset($row->_raw_kat_top) && trim((string)$row->_raw_kat_top) !== '') {
+                    $katTop = strtoupper(trim((string)$row->_raw_kat_top));
+                } else {
+                    $totalPoolsKat = isset($kat_pool_set[(int)$row->kategori_id]) ? count($kat_pool_set[(int)$row->kategori_id]) : 1;
+                    $kParts = array();
+                    if (!empty($row->kategori_jenjang)) $kParts[] = '(' . strtoupper(trim((string)$row->kategori_jenjang)) . ')';
+                    $kNamaTxt = trim((string)$row->kategori_nama);
+                    $kParts[] = strtoupper($kNamaTxt);
+                    if (!empty($row->kategori_gender) && stripos($kNamaTxt, $row->kategori_gender) === FALSE) $kParts[] = strtoupper(trim((string)$row->kategori_gender));
+                    if ($totalPoolsKat > 1) $kParts[] = 'POOL ' . max(1, (int)$row->pool_no);
+                    $katTop = implode(' ', $kParts);
+                }
 
-                $isPrestasiRow = ($row->kategori_jenis === 'TANDING_PRESTASI') || (strtoupper((string)$row->kategori_sub) === 'PRESTASI');
-                $katBot = ($row->kategori_jenis === 'SENI') ? (!empty($row->kategori_sub) ? strtoupper(trim((string)$row->kategori_sub)) : 'JURUS BATTLE') : ($isPrestasiRow ? 'PRESTASI' : 'PEMASALAN');
+                if (isset($row->_raw_kat_bot) && trim((string)$row->_raw_kat_bot) !== '') {
+                    $katBot = strtoupper(trim((string)$row->_raw_kat_bot));
+                } else {
+                    $isPrestasiRow = ($row->kategori_jenis === 'TANDING_PRESTASI') || (strtoupper((string)$row->kategori_sub) === 'PRESTASI');
+                    $katBot = ($row->kategori_jenis === 'SENI') ? (!empty($row->kategori_sub) ? strtoupper(trim((string)$row->kategori_sub)) : 'JURUS BATTLE') : ($isPrestasiRow ? 'PRESTASI' : 'PEMASALAN');
+                }
 
                 // Baris atas (Nama Atlet)
                 $rTop = $rNum + 1;

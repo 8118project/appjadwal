@@ -117,7 +117,7 @@
 <div class="page-header no-print">
   <div>
     <h1 class="page-title"><i class="fas fa-file-import text-primary me-2"></i>Jadwal External</h1>
-    <p class="page-subtitle">Upload file Excel jadwal <strong>Jurus</strong> &amp; <strong>Tanding</strong> dari luar sistem, identifikasi otomatis, dan tampilkan berdasarkan nomor gelanggang.</p>
+    <p class="page-subtitle">Konversi 2 arah: upload Excel <strong>Format Jadwal IPSI</strong> atau <strong>Format Scoring</strong> (Jurus &amp; Tanding), lalu export ke <strong>Format Scoring</strong> (Fungsi 1) maupun <strong>Format Jadwal IPSI</strong> (Fungsi 2).</p>
   </div>
   <div class="d-flex flex-wrap align-items-center gap-2">
     <?php
@@ -135,16 +135,19 @@
       )));
     ?>
     <?php if ($hasAnyTandingExt): ?>
-      <a href="<?= site_url('jadwal/external_export_tanding' . ($expExtQs !== '' ? '?' . $expExtQs : '')) ?>" class="btn btn-danger btn-sm fw-semibold">
-        <i class="fas fa-file-excel me-1"></i> Export Excel Tanding<?= $filter_gel > 0 ? ' (G' . (int)$filter_gel . ')' : '' ?>
+      <a href="<?= site_url('jadwal/external_export_tanding' . ($expExtQs !== '' ? '?' . $expExtQs : '')) ?>" class="btn btn-danger btn-sm fw-semibold" title="Fungsi 1: Export ke Format Scoring Tanding (10 kolom)">
+        <i class="fas fa-file-excel me-1"></i> Export Scoring Tanding<?= $filter_gel > 0 ? ' (G' . (int)$filter_gel . ')' : '' ?>
       </a>
     <?php endif; ?>
     <?php if ($hasAnyJurusExt): ?>
-      <a href="<?= site_url('jadwal/external_export_jurus' . ($expExtQs !== '' ? '?' . $expExtQs : '')) ?>" class="btn btn-success btn-sm fw-semibold">
-        <i class="fas fa-file-excel me-1"></i> Export Excel Jurus<?= $filter_gel > 0 ? ' (G' . (int)$filter_gel . ')' : '' ?>
+      <a href="<?= site_url('jadwal/external_export_jurus' . ($expExtQs !== '' ? '?' . $expExtQs : '')) ?>" class="btn btn-success btn-sm fw-semibold" title="Fungsi 1: Export ke Format Scoring Jurus (15 kolom)">
+        <i class="fas fa-file-excel me-1"></i> Export Scoring Jurus<?= $filter_gel > 0 ? ' (G' . (int)$filter_gel . ')' : '' ?>
       </a>
     <?php endif; ?>
     <?php if (!empty($arena_summary)): ?>
+      <a href="<?= site_url('jadwal/external_export_jadwal' . ($expExtQs !== '' ? '?' . $expExtQs : '')) ?>" class="btn btn-primary btn-sm fw-semibold" title="Fungsi 2: Export ke Format Jadwal IPSI (2 baris per partai + Kop Turnamen)">
+        <i class="fas fa-table me-1"></i> Export Format Jadwal<?= $filter_gel > 0 ? ' (G' . (int)$filter_gel . ')' : '' ?>
+      </a>
       <button type="button" class="btn btn-light border btn-sm" onclick="window.print()">
         <i class="fas fa-print text-primary me-1"></i> Cetak Jadwal
       </button>
@@ -176,24 +179,32 @@
             <label class="form-label small fw-semibold mb-1">File Excel Jadwal Tanding <span class="text-muted fw-normal">(bisa pilih lebih dari 1 file)</span></label>
             <input type="file" name="excel_files[]" class="form-control form-control-sm" accept=".xlsx,.xls" multiple required>
             <div class="form-text" style="font-size:11px;">
-              Nomor gelanggang otomatis terdeteksi dari nama sheet (misal <code>G1</code>, <code>Gelanggang 2</code>), kop judul, kolom Gelanggang, atau nama file.
+              Mendukung <strong>Format Jadwal IPSI</strong> (2 baris/partai) maupun <strong>Format Scoring</strong> (<code>COMPETITION NUMBER, CLASS, GENDER, MATCH TYPE, KATEGORI, BLUE/RED PLAYER</code>). Nomor gelanggang terdeteksi otomatis.
             </div>
           </div>
           <div class="row g-2 mb-3">
-            <div class="col-sm-6">
+            <div class="col-sm-4">
               <label class="form-label small fw-semibold mb-1">Nomor Gelanggang</label>
               <select name="override_gelanggang" class="form-select form-select-sm">
-                <option value="0">Deteksi Otomatis (Disarankan)</option>
+                <option value="0">Deteksi Otomatis</option>
                 <?php for ($g = 1; $g <= 12; $g++): ?>
-                  <option value="<?= $g ?>">Paksa ke Gelanggang <?= $g ?></option>
+                  <option value="<?= $g ?>">Paksa ke Gel. <?= $g ?></option>
                 <?php endfor; ?>
               </select>
             </div>
-            <div class="col-sm-6">
+            <div class="col-sm-4">
+              <label class="form-label small fw-semibold mb-1">Sub-Kategori</label>
+              <select name="default_kat_sub" class="form-select form-select-sm">
+                <option value="">Otomatis</option>
+                <option value="PEMASALAN">Pemasalan</option>
+                <option value="PRESTASI">Prestasi</option>
+              </select>
+            </div>
+            <div class="col-sm-4">
               <label class="form-label small fw-semibold mb-1">Mode Import</label>
               <select name="import_mode" class="form-select form-select-sm">
-                <option value="replace">Timpa Jadwal Tanding Lama</option>
-                <option value="append">Tambahkan ke Data yang Ada</option>
+                <option value="replace">Timpa Lama</option>
+                <option value="append">Tambahkan</option>
               </select>
             </div>
           </div>
@@ -221,7 +232,7 @@
             <label class="form-label small fw-semibold mb-1">File Excel Jadwal Jurus <span class="text-muted fw-normal">(bisa pilih lebih dari 1 file)</span></label>
             <input type="file" name="excel_files[]" class="form-control form-control-sm" accept=".xlsx,.xls" multiple required>
             <div class="form-text" style="font-size:11px;">
-              Mendukung format <strong>Pool / TGR</strong> (Partai, Nama, Kontingen) maupun format <strong>Battle Jurus</strong> (Sudut Biru vs Sudut Merah).
+              Mendukung format <strong>Pool / TGR</strong> (Partai, Nama, Kontingen), <strong>Battle Jurus</strong> (Biru vs Merah), maupun <strong>Format Scoring Jurus</strong> (15 kolom).
             </div>
           </div>
           <div class="row g-2 mb-3">
@@ -419,10 +430,16 @@
                   <i class="fas fa-star text-warning me-1"></i> Jadwal Jurus / Seni — Gelanggang <?= (int)$gNo ?>
                   <span class="badge bg-warning bg-opacity-25 text-dark ms-1"><?= count($jurusRows) ?></span>
                 </h6>
-                <a href="<?= site_url('jadwal/external_export_jurus?gelanggang=' . (int)$gNo . ($filter_q !== '' ? '&q=' . rawurlencode($filter_q) : '')) ?>"
-                   class="btn btn-success btn-sm fw-semibold no-print">
-                  <i class="fas fa-file-excel me-1"></i> Export Excel Jurus G<?= (int)$gNo ?>
-                </a>
+                <div class="d-flex flex-wrap gap-1 no-print">
+                  <a href="<?= site_url('jadwal/external_export_jurus?gelanggang=' . (int)$gNo . ($filter_q !== '' ? '&q=' . rawurlencode($filter_q) : '')) ?>"
+                     class="btn btn-success btn-sm fw-semibold" title="Fungsi 1: Export Format Scoring Jurus (15 kolom)">
+                    <i class="fas fa-file-excel me-1"></i> Export Scoring G<?= (int)$gNo ?>
+                  </a>
+                  <a href="<?= site_url('jadwal/external_export_jadwal?jenis=JURUS&gelanggang=' . (int)$gNo . ($filter_q !== '' ? '&q=' . rawurlencode($filter_q) : '')) ?>"
+                     class="btn btn-primary btn-sm fw-semibold" title="Fungsi 2: Export Format Jadwal IPSI">
+                    <i class="fas fa-table me-1"></i> Export Format Jadwal G<?= (int)$gNo ?>
+                  </a>
+                </div>
               </div>
 
               <?php if (!empty($jurusPoolRows)): ?>
@@ -540,10 +557,16 @@
                   <i class="fas fa-fist-raised text-danger me-1"></i> Jadwal Tanding — Gelanggang <?= (int)$gNo ?>
                   <span class="badge bg-danger bg-opacity-10 text-danger ms-1"><?= count($tandingRows) ?></span>
                 </h6>
-                <a href="<?= site_url('jadwal/external_export_tanding?gelanggang=' . (int)$gNo . ($filter_q !== '' ? '&q=' . rawurlencode($filter_q) : '')) ?>"
-                   class="btn btn-danger btn-sm fw-semibold no-print">
-                  <i class="fas fa-file-excel me-1"></i> Export Excel Tanding G<?= (int)$gNo ?>
-                </a>
+                <div class="d-flex flex-wrap gap-1 no-print">
+                  <a href="<?= site_url('jadwal/external_export_tanding?gelanggang=' . (int)$gNo . ($filter_q !== '' ? '&q=' . rawurlencode($filter_q) : '')) ?>"
+                     class="btn btn-danger btn-sm fw-semibold" title="Fungsi 1: Export Format Scoring Tanding (10 kolom)">
+                    <i class="fas fa-file-excel me-1"></i> Export Scoring G<?= (int)$gNo ?>
+                  </a>
+                  <a href="<?= site_url('jadwal/external_export_jadwal?jenis=TANDING&gelanggang=' . (int)$gNo . ($filter_q !== '' ? '&q=' . rawurlencode($filter_q) : '')) ?>"
+                     class="btn btn-primary btn-sm fw-semibold" title="Fungsi 2: Export Format Jadwal IPSI (2 baris per partai)">
+                    <i class="fas fa-table me-1"></i> Export Format Jadwal G<?= (int)$gNo ?>
+                  </a>
+                </div>
               </div>
               <div class="table-responsive">
                 <table class="tbl-ext-battle">

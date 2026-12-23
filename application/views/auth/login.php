@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Login — App Jadwal &amp; Undian 818-Project.com</title>
-  <link rel="icon" type="image/jpeg" href="<?= base_url('assets/img/logo_818_project.jpg') ?>">
+  <link rel="icon" type="image/png" href="<?= file_exists(FCPATH . 'assets/img/logo-818project.png') ? base_url('assets/img/logo-818project.png?v=20261219') : 'https://818-project.com/assets/img/logo-818project.png?v=20261219' ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet">
@@ -60,17 +60,15 @@
       padding: 34px 30px 28px;
     }
     .brand-emblem {
-      width: 72px;
-      height: 72px;
-      border-radius: 16px;
-      padding: 6px;
-      background: #ffffff;
-      box-shadow: 0 10px 28px rgba(225, 29, 72, 0.25);
+      width: auto;
+      height: 112px;
+      padding: 0;
+      background: transparent;
+      box-shadow: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      margin-bottom: 16px;
-      overflow: hidden;
+      margin-bottom: 14px;
     }
     .brand-emblem img {
       max-width: 100%;
@@ -221,7 +219,7 @@
       <div class="login-body">
         <div class="text-center mb-4">
           <div class="brand-emblem">
-            <img src="<?= base_url('assets/img/logo_818_project.jpg') ?>" alt="818-Project.com">
+            <img src="<?= file_exists(FCPATH . 'assets/img/logo-818project.png') ? base_url('assets/img/logo-818project.png?v=20261219') : 'https://818-project.com/assets/img/logo-818project.png?v=20261219' ?>" alt="818-Project.com">
           </div>
           <div><span class="login-badge">SISTEM JADWAL &amp; UNDIAN</span></div>
           <h1 class="login-title">818-PROJECT.COM</h1>

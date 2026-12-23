@@ -753,7 +753,7 @@
 <?php endif; ?>
 
 <!-- MODAL BUAT TURNAMEN BARU (UPGRADED MODAL-LG DENGAN UPLOAD LOGO LANGSUNG) -->
-<?php if ($is_global_user): ?>
+<?php if ($canCreateEvent): ?>
 <div class="modal fade" id="modalTurnamenBaru" tabindex="-1">
   <div class="modal-dialog modal-lg modal-dialog-centered">
     <form method="post" action="<?= site_url('turnamen/save') ?>" enctype="multipart/form-data" class="modal-content border-0 shadow-lg overflow-hidden">

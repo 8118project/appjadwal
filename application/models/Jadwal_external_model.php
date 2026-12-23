@@ -160,15 +160,70 @@ class Jadwal_external_model extends CI_Model
     }
 
     /**
-     * Impor file Excel (.xlsx / .xls) jadwal JURUS atau TANDING.
+     * Baca seluruh baris worksheet secara aman terhadap rumus Excel di PHP 7.4+/8.x.
+     * Memprioritaskan nilai cache (getOldCalculatedValue) untuk sel rumus agar tidak error pada PHPExcel Calculation.
      */
-    public function import_excel($file_path, $orig_name, $turnamen_id, $jenis, $override_gelanggang = 0)
+    private function read_worksheet_rows($ws)
+    {
+        $rows = array();
+        $highestRow = (int)$ws->getHighestRow();
+        $highestColStr = $ws->getHighestColumn();
+        if ($highestRow < 1 || $highestColStr === '') {
+            return $rows;
+        }
+        $highestColIdx = PHPExcel_Cell::columnIndexFromString($highestColStr);
+        // Batasi kolom maksimum agar file dengan kolom kosong panjang tetap cepat
+        if ($highestColIdx > 40) {
+            $highestColIdx = 40;
+        }
+
+        for ($r = 1; $r <= $highestRow; $r++) {
+            $rowData = array();
+            for ($c = 0; $c < $highestColIdx; $c++) {
+                $colLet = PHPExcel_Cell::stringFromColumnIndex($c);
+                $cell = $ws->getCellByColumnAndRow($c, $r, FALSE);
+                if ($cell === null) {
+                    $rowData[$colLet] = null;
+                    continue;
+                }
+                $rawVal = $cell->getValue();
+                if ($rawVal instanceof PHPExcel_RichText) {
+                    $rowData[$colLet] = $rawVal->getPlainText();
+                } elseif (is_string($rawVal) && strlen($rawVal) > 1 && $rawVal[0] === '=') {
+                    $oldVal = $cell->getOldCalculatedValue();
+                    if ($oldVal !== null && $oldVal !== '') {
+                        $rowData[$colLet] = $oldVal;
+                    } else {
+                        try {
+                            $rowData[$colLet] = @$cell->getCalculatedValue();
+                        } catch (Exception $e) {
+                            $rowData[$colLet] = $rawVal;
+                        }
+                    }
+                } else {
+                    $rowData[$colLet] = $rawVal;
+                }
+            }
+            $rows[$r] = $rowData;
+        }
+        return $rows;
+    }
+
+    /**
+     * Impor file Excel (.xlsx / .xls) jadwal JURUS atau TANDING.
+     * Mendukung format Jadwal IPSI (2-baris / Gambar 3) maupun format Scoring (1-baris / Gambar 2).
+     */
+    public function import_excel($file_path, $orig_name, $turnamen_id, $jenis, $override_gelanggang = 0, $default_kat_sub = '')
     {
         include_once APPPATH . 'third_party/PHPExcel/PHPExcel.php';
 
         $jenis = (strtoupper(trim((string)$jenis)) === 'JURUS') ? 'JURUS' : 'TANDING';
         $tid   = (int)$turnamen_id;
         $overrideGel = (int)$override_gelanggang;
+        $defaultKatSub = strtoupper(trim((string)$default_kat_sub));
+        if (!in_array($defaultKatSub, array('PEMASALAN', 'PRESTASI'), TRUE)) {
+            $defaultKatSub = '';
+        }
 
         try {
             $reader = PHPExcel_IOFactory::createReaderForFile($file_path);
@@ -184,6 +239,8 @@ class Jadwal_external_model extends CI_Model
         }
 
         $fileGelNo = $this->extract_gelanggang_no(pathinfo($orig_name, PATHINFO_FILENAME));
+        $isMultiSheet = (count($worksheets) > 1);
+        $usedSheetGels = array();
         $inserted = 0;
         $sheetsProcessed = 0;
         $detectedArenas = array();
@@ -197,45 +254,85 @@ class Jadwal_external_model extends CI_Model
 
         foreach ($worksheets as $ws) {
             $sheetName = trim((string)$ws->getTitle());
-            $rows = $ws->toArray(null, true, true, true);
+            $rows = $this->read_worksheet_rows($ws);
             if (empty($rows) || count($rows) < 2) continue;
 
-            // 1. Deteksi Gelanggang tingkat Sheet (prioritas: Override > Nama Sheet > Kop Baris 1..8 > Nama File > Default 1)
+            // 1. Deteksi Gelanggang tingkat Sheet
+            // Jika file memiliki > 1 sheet dan mode otomatis, tiap sheet dijaga agar tetap terpisah (tidak digabung jadi 1)
             $sheetGelNo = 0;
+            $explicitSheetGel = FALSE;
             if ($overrideGel > 0) {
                 $sheetGelNo = $overrideGel;
             } else {
                 $sheetGelNo = $this->extract_gelanggang_no($sheetName);
+                if ($sheetGelNo > 0) {
+                    $explicitSheetGel = TRUE;
+                }
                 if ($sheetGelNo === 0) {
                     $maxScan = min(10, count($rows));
                     for ($r = 1; $r <= $maxScan; $r++) {
                         if (!isset($rows[$r])) continue;
                         $lineText = implode(' ', array_filter(array_map(array($this, 'clean_cell'), $rows[$r])));
+                        $uLine = strtoupper($lineText);
+                        // Hentikan scan kop jika sudah masuk baris header tabel data
+                        if (strpos($uLine, 'COMPETITION') !== FALSE || strpos($uLine, 'BLUE PLAYER') !== FALSE || (strpos($uLine, 'PARTAI') !== FALSE && strpos($uLine, 'BIRU') !== FALSE)) {
+                            break;
+                        }
                         $gFound = $this->extract_gelanggang_no($lineText);
                         if ($gFound > 0) {
                             $sheetGelNo = $gFound;
+                            $explicitSheetGel = TRUE;
                             break;
                         }
                     }
                 }
-                if ($sheetGelNo === 0 && $fileGelNo > 0) {
+                // Jika multi-sheet dan belum terdeteksi, cek angka di akhir nama sheet (mis. Sheet2, Tanding 2, Hari 2)
+                if ($sheetGelNo === 0 && $isMultiSheet) {
+                    if (preg_match('/(\d{1,2})\s*$/', $sheetName, $ms)) {
+                        $nCand = (int)$ms[1];
+                        if ($nCand >= 1 && $nCand <= 20) {
+                            $sheetGelNo = $nCand;
+                        }
+                    }
+                }
+                // Nama file hanya dipakai sebagai fallback jika file hanya berisi 1 sheet
+                if ($sheetGelNo === 0 && !$isMultiSheet && $fileGelNo > 0) {
                     $sheetGelNo = $fileGelNo;
                 }
                 if ($sheetGelNo === 0) {
                     $sheetGelNo = 1;
+                }
+                // Pastikan pada file multi-sheet, 2 sheet berbeda tidak tergabung ke nomor gelanggang yang sama
+                if ($isMultiSheet && isset($usedSheetGels[$sheetGelNo])) {
+                    $nextGel = 1;
+                    while (isset($usedSheetGels[$nextGel])) {
+                        $nextGel++;
+                    }
+                    $sheetGelNo = $nextGel;
                 }
             }
 
             // 2. Parse isi sheet berdasarkan jenis (TANDING / JURUS)
             $parsed = ($jenis === 'JURUS')
                 ? $this->parse_jurus_sheet($rows, $sheetGelNo, $sheetName, $orig_name, $tid)
-                : $this->parse_tanding_sheet($rows, $sheetGelNo, $sheetName, $orig_name, $tid);
+                : $this->parse_tanding_sheet($rows, $sheetGelNo, $sheetName, $orig_name, $tid, $defaultKatSub);
 
             if (!empty($parsed)) {
                 $sheetsProcessed++;
+                $usedSheetGels[$sheetGelNo] = TRUE;
+
+                // Sertakan nama sheet pada label jika nama sheet informatif (bukan generik Sheet1 / Gelanggang 1)
+                $customLabel = '';
+                if ($sheetName !== '' && !$explicitSheetGel && !preg_match('/^(?:sheet|worksheet|gelanggang|gel\.?|arena|matras|g)\s*[-_#]?\s*\d+$/i', $sheetName)) {
+                    $customLabel = 'Gelanggang ' . $sheetGelNo . ' (' . mb_substr($sheetName, 0, 40) . ')';
+                }
+
                 foreach ($parsed as $item) {
                     $seq++;
                     $item['row_order'] = $seq;
+                    if ($customLabel !== '' && (int)$item['gelanggang_no'] === $sheetGelNo) {
+                        $item['gelanggang_label'] = mb_substr($customLabel, 0, 60);
+                    }
                     $batch[] = $item;
                     $detectedArenas[$item['gelanggang_no']] = $item['gelanggang_label'];
                 }
@@ -265,10 +362,128 @@ class Jadwal_external_model extends CI_Model
         );
     }
 
+    private function normalize_gender_label($text)
+    {
+        $u = strtoupper(trim((string)$text));
+        if ($u === '') return '';
+        if (in_array($u, array('M', 'L', 'PA', 'MALE', 'PRIA', 'PUTRA', 'LAKI-LAKI', 'LAKI'), TRUE)) {
+            return 'PUTRA';
+        }
+        if (in_array($u, array('F', 'P', 'PI', 'FEMALE', 'WANITA', 'PUTRI', 'PEREMPUAN'), TRUE)) {
+            return 'PUTRI';
+        }
+        if (strpos($u, 'PUTRI') !== FALSE || strpos($u, 'FEMALE') !== FALSE || strpos($u, 'WANITA') !== FALSE) {
+            return 'PUTRI';
+        }
+        if (strpos($u, 'PUTRA') !== FALSE || strpos($u, 'MALE') !== FALSE || strpos($u, 'PRIA') !== FALSE) {
+            return 'PUTRA';
+        }
+        return $u;
+    }
+
+    private function normalize_babak_label($text)
+    {
+        $raw = trim((string)$text);
+        if ($raw === '') return '';
+        $u = strtoupper($raw);
+        if ($u === 'ELIMINATION' || strpos($u, 'ELIMIN') !== FALSE || strpos($u, 'PENYISIH') !== FALSE) {
+            return 'Penyisihan';
+        }
+        if (strpos($u, 'SEMI') !== FALSE || $u === 'SF') {
+            return 'Semi Final';
+        }
+        if ($u === 'FINAL') {
+            return 'Final';
+        }
+        if (strpos($u, '1/4') !== FALSE || strpos($u, 'PEREMPAT') !== FALSE || strpos($u, 'QUARTER') !== FALSE) {
+            return '1/4 Final';
+        }
+        if (strpos($u, '1/8') !== FALSE || strpos($u, 'PERDELAPAN') !== FALSE) {
+            return '1/8 Final';
+        }
+        if (strpos($u, '1/16') !== FALSE || strpos($u, 'PERENAMBELAS') !== FALSE) {
+            return '1/16 Final';
+        }
+        if (strpos($u, '1/32') !== FALSE || strpos($u, 'PERTIGAPULUHDUA') !== FALSE) {
+            return '1/32 Final';
+        }
+        return ucwords(strtolower($raw));
+    }
+
+    private function compose_kategori_kelas($rawKategori, $rawKelas, $rawGender, $rawPool, $defaultKatSub = '')
+    {
+        $katRaw   = trim((string)$rawKategori);
+        $kelasRaw = trim((string)$rawKelas);
+        $gender   = $this->normalize_gender_label($rawGender);
+        $poolRaw  = trim((string)$rawPool);
+
+        $combinedUpper = strtoupper($katRaw . ' ' . $kelasRaw);
+        $katSub = '';
+        if (preg_match('/\b(PRESTASI|PREST)\b/i', $combinedUpper)) {
+            $katSub = 'PRESTASI';
+        } elseif (preg_match('/\b(PEMASALAN|PEMULA)\b/i', $combinedUpper)) {
+            $katSub = 'PEMASALAN';
+        } elseif ($defaultKatSub !== '') {
+            $katSub = $defaultKatSub;
+        } else {
+            $katSub = 'PEMASALAN';
+        }
+
+        // Bersihkan kata PRESTASI/PREST/PEMASALAN dari jenjang
+        $jenjang = trim(preg_replace('/\b(PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $katRaw));
+        $jenjang = trim(preg_replace('/\s+/', ' ', $jenjang));
+
+        // Bersihkan kelas
+        $kelasClean = trim(preg_replace('/\s+/', ' ', $kelasRaw));
+
+        $parts = array();
+        if ($jenjang !== '') {
+            $jUp = strtoupper($jenjang);
+            if ($jUp[0] === '(' && substr($jUp, -1) === ')') {
+                $parts[] = $jUp;
+            } else {
+                $parts[] = '(' . $jUp . ')';
+            }
+        }
+
+        $kelasUp = strtoupper($kelasClean);
+        $hasGenderInKelas = ($gender !== '' && (stripos($kelasUp, $gender) !== FALSE));
+
+        // Jika kelas diakhiri "POOL N", sisipkan gender sebelum "POOL N" agar formatnya "(JENJANG) KELAS PUTRA POOL 1"
+        if ($kelasUp !== '' && $gender !== '' && !$hasGenderInKelas && preg_match('/^(.*?)\s+(POOL\s+\S.*)$/i', $kelasUp, $mp)) {
+            $parts[] = trim($mp[1]);
+            $parts[] = $gender;
+            $parts[] = trim($mp[2]);
+            $hasGenderInKelas = TRUE;
+        } elseif ($kelasUp !== '') {
+            $parts[] = $kelasUp;
+        }
+
+        if ($gender !== '' && !$hasGenderInKelas) {
+            $parts[] = $gender;
+        }
+
+        if ($poolRaw !== '') {
+            $poolUp = strtoupper($poolRaw);
+            if (strpos($poolUp, 'POOL') !== 0) {
+                $poolUp = 'POOL ' . $poolUp;
+            }
+            $joinedSoFar = implode(' ', $parts);
+            if (stripos($joinedSoFar, 'POOL') === FALSE) {
+                $parts[] = $poolUp;
+            }
+        }
+
+        return array(
+            'kategori_kelas' => trim(implode(' ', $parts)),
+            'kategori_sub'   => $katSub,
+        );
+    }
+
     /**
-     * Parser fleksibel untuk sheet Jadwal Tanding (mendukung format 2-baris IPSI maupun 1-baris).
+     * Parser fleksibel untuk sheet Jadwal Tanding (mendukung format 2-baris IPSI maupun 1-baris Scoring / Gambar 2).
      */
-    private function parse_tanding_sheet($rows, $defaultGelNo, $sheetName, $sourceFile, $tid)
+    private function parse_tanding_sheet($rows, $defaultGelNo, $sheetName, $sourceFile, $tid, $defaultKatSub = '')
     {
         $maxRow = count($rows);
         $headerRowIdx = 0;
@@ -283,10 +498,16 @@ class Jadwal_external_model extends CI_Model
                 $v = strtoupper($this->clean_cell($rawVal));
                 if ($v === '') continue;
 
-                if (!isset($tmpMap['partai']) && (strpos($v, 'PARTAI') !== FALSE || $v === 'NO' || $v === 'NO.' || strpos($v, 'COMP') !== FALSE || strpos($v, 'MATCH') !== FALSE)) {
-                    $tmpMap['partai'] = $col; $score += 2;
-                } elseif (!isset($tmpMap['babak']) && (strpos($v, 'BABAK') !== FALSE || strpos($v, 'ROUND') !== FALSE)) {
+                if (!isset($tmpMap['comp_no']) && (strpos($v, 'COMPETITION') !== FALSE || strpos($v, 'COMP') !== FALSE || strpos($v, 'MATCH NUMBER') !== FALSE || strpos($v, 'PARTAI') !== FALSE)) {
+                    $tmpMap['comp_no'] = $col; $score += 2;
+                } elseif (!isset($tmpMap['partai']) && ($v === 'NO' || $v === 'NO.')) {
+                    $tmpMap['partai'] = $col; $score += 1;
+                } elseif (!isset($tmpMap['babak']) && (strpos($v, 'BABAK') !== FALSE || strpos($v, 'ROUND') !== FALSE || strpos($v, 'MATCH TYPE') !== FALSE || strpos($v, 'MATCH_TYPE') !== FALSE)) {
                     $tmpMap['babak'] = $col; $score += 2;
+                } elseif (!isset($tmpMap['gender']) && (strpos($v, 'GENDER') !== FALSE || $v === 'JK' || strpos($v, 'KELAMIN') !== FALSE)) {
+                    $tmpMap['gender'] = $col; $score += 2;
+                } elseif (!isset($tmpMap['pool']) && $v === 'POOL') {
+                    $tmpMap['pool'] = $col; $score += 1;
                 } elseif (!isset($tmpMap['gelanggang']) && (strpos($v, 'GELANGGANG') !== FALSE || $v === 'GEL' || $v === 'GEL.' || strpos($v, 'ARENA') !== FALSE || strpos($v, 'LAPANGAN') !== FALSE)) {
                     $tmpMap['gelanggang'] = $col; $score += 1;
                 } elseif (!isset($tmpMap['biru_kontingen']) && (strpos($v, 'KONTINGEN') !== FALSE && strpos($v, 'BIRU') !== FALSE)) {
@@ -297,7 +518,13 @@ class Jadwal_external_model extends CI_Model
                     $tmpMap['biru'] = $col; $score += 3;
                 } elseif (!isset($tmpMap['merah']) && (strpos($v, 'MERAH') !== FALSE || strpos($v, 'RED') !== FALSE)) {
                     $tmpMap['merah'] = $col; $score += 3;
-                } elseif (!isset($tmpMap['kelas']) && (strpos($v, 'KATEGORI') !== FALSE || strpos($v, 'KELAS') !== FALSE || strpos($v, 'CLASS') !== FALSE)) {
+                } elseif (strpos($v, 'KATEGORI') !== FALSE && strpos($v, 'KELAS') !== FALSE) {
+                    if (!isset($tmpMap['kelas'])) {
+                        $tmpMap['kelas'] = $col; $score += 2;
+                    }
+                } elseif (!isset($tmpMap['kategori']) && (strpos($v, 'KATEGORI') !== FALSE || strpos($v, 'CATEGORY') !== FALSE)) {
+                    $tmpMap['kategori'] = $col; $score += 2;
+                } elseif (!isset($tmpMap['kelas']) && (strpos($v, 'KELAS') !== FALSE || strpos($v, 'CLASS') !== FALSE)) {
                     $tmpMap['kelas'] = $col; $score += 2;
                 } elseif (!isset($tmpMap['ket']) && (strpos($v, 'KET') !== FALSE || strpos($v, 'CATATAN') !== FALSE)) {
                     $tmpMap['ket'] = $col; $score += 1;
@@ -305,6 +532,11 @@ class Jadwal_external_model extends CI_Model
             }
 
             if ($score >= 5 && (isset($tmpMap['biru']) || isset($tmpMap['merah']))) {
+                // Prioritaskan comp_no (PARTAI / COMPETITION NUMBER) sebagai partai utama
+                if (isset($tmpMap['comp_no'])) {
+                    $tmpMap['partai_fallback'] = isset($tmpMap['partai']) ? $tmpMap['partai'] : null;
+                    $tmpMap['partai'] = $tmpMap['comp_no'];
+                }
                 $headerRowIdx = $r;
                 $colMap = $tmpMap;
                 break;
@@ -344,6 +576,8 @@ class Jadwal_external_model extends CI_Model
             return array();
         }
 
+        $isFlatScoringFormat = (isset($colMap['kategori']) || isset($colMap['gender']) || (isset($colMap['biru_kontingen']) && isset($colMap['merah_kontingen'])));
+
         $items = array();
         $r = $startDataRow;
         $autoNo = 0;
@@ -352,10 +586,16 @@ class Jadwal_external_model extends CI_Model
             $row = isset($rows[$r]) ? $rows[$r] : array();
 
             $rawPartai = isset($colMap['partai']) ? $this->clean_cell(isset($row[$colMap['partai']]) ? $row[$colMap['partai']] : '') : '';
+            if ($rawPartai === '' && !empty($colMap['partai_fallback'])) {
+                $rawPartai = $this->clean_cell(isset($row[$colMap['partai_fallback']]) ? $row[$colMap['partai_fallback']] : '');
+            }
             $rawBabak  = isset($colMap['babak']) ? $this->clean_cell(isset($row[$colMap['babak']]) ? $row[$colMap['babak']] : '') : '';
             $rawBiru   = isset($colMap['biru']) ? $this->clean_cell(isset($row[$colMap['biru']]) ? $row[$colMap['biru']] : '') : '';
             $rawMerah  = isset($colMap['merah']) ? $this->clean_cell(isset($row[$colMap['merah']]) ? $row[$colMap['merah']] : '') : '';
             $rawKelas  = isset($colMap['kelas']) ? $this->clean_cell(isset($row[$colMap['kelas']]) ? $row[$colMap['kelas']] : '') : '';
+            $rawKat    = isset($colMap['kategori']) ? $this->clean_cell(isset($row[$colMap['kategori']]) ? $row[$colMap['kategori']] : '') : '';
+            $rawGender = isset($colMap['gender']) ? $this->clean_cell(isset($row[$colMap['gender']]) ? $row[$colMap['gender']] : '') : '';
+            $rawPool   = isset($colMap['pool']) ? $this->clean_cell(isset($row[$colMap['pool']]) ? $row[$colMap['pool']] : '') : '';
             $rawBiruK  = isset($colMap['biru_kontingen']) ? $this->clean_cell(isset($row[$colMap['biru_kontingen']]) ? $row[$colMap['biru_kontingen']] : '') : '';
             $rawMerahK = isset($colMap['merah_kontingen']) ? $this->clean_cell(isset($row[$colMap['merah_kontingen']]) ? $row[$colMap['merah_kontingen']] : '') : '';
             $rawKet    = isset($colMap['ket']) ? $this->clean_cell(isset($row[$colMap['ket']]) ? $row[$colMap['ket']] : '') : '';
@@ -365,16 +605,16 @@ class Jadwal_external_model extends CI_Model
             $uBiru = strtoupper($rawBiru);
             $uMerah = strtoupper($rawMerah);
             $uPartai = strtoupper($rawPartai);
-            if ($rawPartai === '' && $rawBiru === '' && $rawMerah === '' && $rawKelas === '') {
+            if ($rawPartai === '' && $rawBiru === '' && $rawMerah === '' && $rawKelas === '' && $rawKat === '') {
                 $r++; continue;
             }
-            if ($uPartai === 'PARTAI' || $uBiru === 'BIRU' || $uBiru === 'SUDUT BIRU' || $uMerah === 'MERAH' || $uMerah === 'SUDUT MERAH') {
+            if ($uPartai === 'PARTAI' || $uPartai === 'COMPETITION NUMBER' || $uBiru === 'BIRU' || $uBiru === 'SUDUT BIRU' || $uBiru === 'NAME' || $uMerah === 'MERAH' || $uMerah === 'SUDUT MERAH' || $uMerah === 'NAME') {
                 $r++; continue;
             }
 
             // Cek jika baris ini adalah banner gelanggang di tengah sheet (misal "GELANGGANG 2")
             if ($rawBiru === '' && $rawMerah === '' && $rawPartai !== '' && !is_numeric($rawPartai)) {
-                $midGel = $this->extract_gelanggang_no($rawPartai . ' ' . $rawKelas);
+                $midGel = $this->extract_gelanggang_no($rawPartai . ' ' . $rawKelas . ' ' . $rawKat);
                 if ($midGel > 0) {
                     $defaultGelNo = $midGel;
                 }
@@ -393,7 +633,27 @@ class Jadwal_external_model extends CI_Model
             $biruKont   = ($rawBiruK !== '') ? $rawBiruK : $biruSplit['kontingen'];
             $merahNama  = $merahSplit['nama'];
             $merahKont  = ($rawMerahK !== '') ? $rawMerahK : $merahSplit['kontingen'];
-            $katSub     = '';
+
+            // Normalisasi format "PEMENANG PARTAI 1" (seperti di Gambar 2) -> nama: "PEMENANG PARTAI", kontingen: "1"
+            if (preg_match('/^PEMENANG\s+PARTAI\s+(\d+)$/i', $biruNama, $mpb)) {
+                $biruNama = 'PEMENANG PARTAI';
+                $biruKont = $mpb[1];
+            }
+            if (preg_match('/^PEMENANG\s+PARTAI\s+(\d+)$/i', $merahNama, $mpm)) {
+                $merahNama = 'PEMENANG PARTAI';
+                $merahKont = $mpm[1];
+            }
+
+            $katFinal = $rawKelas;
+            $katSub   = '';
+
+            if ($isFlatScoringFormat && ($rawKat !== '' || $rawGender !== '' || $rawPool !== '')) {
+                $composed = $this->compose_kategori_kelas($rawKat, $rawKelas, $rawGender, $rawPool, $defaultKatSub);
+                $katFinal = $composed['kategori_kelas'];
+                $katSub   = $composed['kategori_sub'];
+            } elseif ($rawKat !== '' && $katFinal === '') {
+                $katFinal = $rawKat;
+            }
 
             // Deteksi baris ke-2 (format 2-baris standar IPSI: baris bawah punya partai kosong, berisi kontingen & sub-kategori)
             if (!isset($colMap['biru_kontingen']) && !isset($colMap['merah_kontingen']) && ($r + 1) <= $maxRow) {
@@ -412,6 +672,10 @@ class Jadwal_external_model extends CI_Model
                 }
             }
 
+            if ($katSub === '' && $defaultKatSub !== '') {
+                $katSub = $defaultKatSub;
+            }
+
             $rowGelNo = ($rawGel !== '') ? $this->extract_gelanggang_no($rawGel) : 0;
             if ($rowGelNo === 0) $rowGelNo = $defaultGelNo;
 
@@ -427,7 +691,7 @@ class Jadwal_external_model extends CI_Model
                 'source_file'      => mb_substr($sourceFile, 0, 255),
                 'no_partai'        => $noPartai,
                 'babak'            => mb_substr($rawBabak, 0, 100),
-                'kategori_kelas'   => mb_substr($rawKelas, 0, 200),
+                'kategori_kelas'   => mb_substr($katFinal, 0, 200),
                 'kategori_sub'     => mb_substr($katSub, 0, 100),
                 'biru_nama'        => mb_substr($biruNama, 0, 255),
                 'biru_kontingen'   => mb_substr($biruKont, 0, 255),
@@ -444,11 +708,113 @@ class Jadwal_external_model extends CI_Model
     }
 
     /**
-     * Parser fleksibel untuk sheet Jadwal Jurus / Seni (mendukung format Pool/Blok, Tabel Datar, maupun Battle Jurus).
+     * Parser fleksibel untuk sheet Jadwal Jurus / Seni (mendukung format Pool/Blok, Tabel Datar, Scoring 15-kolom, maupun Battle Jurus).
      */
     private function parse_jurus_sheet($rows, $defaultGelNo, $sheetName, $sourceFile, $tid)
     {
         $maxRow = count($rows);
+
+        // 0. Cek format Scoring Jurus 15-kolom (ATLET 1..3 + BLUE CONTINGEN / RED CONTINGEN)
+        for ($r = 1; $r <= min(10, $maxRow); $r++) {
+            if (!isset($rows[$r])) continue;
+            $hasBlueCont = FALSE;
+            $atlet1Cols  = array();
+            $jMap = array();
+            foreach ($rows[$r] as $col => $rawVal) {
+                $v = strtoupper($this->clean_cell($rawVal));
+                if ($v === '') continue;
+                if (strpos($v, 'BLUE CONTINGEN') !== FALSE || strpos($v, 'BLUE KONTINGEN') !== FALSE) {
+                    $jMap['biru_kontingen'] = $col; $hasBlueCont = TRUE;
+                } elseif (strpos($v, 'RED CONTINGEN') !== FALSE || strpos($v, 'RED KONTINGEN') !== FALSE) {
+                    $jMap['merah_kontingen'] = $col;
+                } elseif (strpos($v, 'MATCH NUMBER') !== FALSE || strpos($v, 'COMPETITION') !== FALSE) {
+                    $jMap['match_no'] = $col;
+                } elseif ($v === 'NO' || $v === 'NO.') {
+                    $jMap['no'] = $col;
+                } elseif ($v === 'KELAS' || $v === 'CLASS') {
+                    $jMap['kelas'] = $col;
+                } elseif ($v === 'KATEGORI' || $v === 'CATEGORY') {
+                    $jMap['kategori'] = $col;
+                } elseif ($v === 'POOL') {
+                    $jMap['pool'] = $col;
+                } elseif (strpos($v, 'GENDER') !== FALSE) {
+                    $jMap['gender'] = $col;
+                } elseif (strpos($v, 'MATCH TYPE') !== FALSE || strpos($v, 'BABAK') !== FALSE) {
+                    $jMap['babak'] = $col;
+                } elseif (strpos($v, 'ATLET 1') !== FALSE) {
+                    $atlet1Cols[] = $col;
+                }
+            }
+            if ($hasBlueCont && !empty($atlet1Cols)) {
+                $blueStartIdx = PHPExcel_Cell::columnIndexFromString($atlet1Cols[0]);
+                $blueContIdx  = PHPExcel_Cell::columnIndexFromString($jMap['biru_kontingen']);
+                $redStartIdx  = isset($atlet1Cols[1]) ? PHPExcel_Cell::columnIndexFromString($atlet1Cols[1]) : 0;
+                $redContIdx   = isset($jMap['merah_kontingen']) ? PHPExcel_Cell::columnIndexFromString($jMap['merah_kontingen']) : 0;
+
+                $items = array();
+                $autoNo = 0;
+                for ($dr = $r + 1; $dr <= $maxRow; $dr++) {
+                    if (!isset($rows[$dr])) continue;
+                    $dRow = $rows[$dr];
+
+                    $blueNames = array();
+                    for ($ci = $blueStartIdx; $ci < $blueContIdx; $ci++) {
+                        $cLet = PHPExcel_Cell::stringFromColumnIndex($ci - 1);
+                        $nm = $this->clean_cell(isset($dRow[$cLet]) ? $dRow[$cLet] : '');
+                        if ($nm !== '') $blueNames[] = $nm;
+                    }
+                    $redNames = array();
+                    if ($redStartIdx > 0 && $redContIdx > $redStartIdx) {
+                        for ($ci = $redStartIdx; $ci < $redContIdx; $ci++) {
+                            $cLet = PHPExcel_Cell::stringFromColumnIndex($ci - 1);
+                            $nm = $this->clean_cell(isset($dRow[$cLet]) ? $dRow[$cLet] : '');
+                            if ($nm !== '') $redNames[] = $nm;
+                        }
+                    }
+
+                    $bNama = implode(' / ', $blueNames);
+                    $mNama = implode(' / ', $redNames);
+                    $bKont = $this->clean_cell(isset($dRow[$jMap['biru_kontingen']]) ? $dRow[$jMap['biru_kontingen']] : '');
+                    $mKont = isset($jMap['merah_kontingen']) ? $this->clean_cell(isset($dRow[$jMap['merah_kontingen']]) ? $dRow[$jMap['merah_kontingen']] : '') : '';
+                    if ($bNama === '' && $mNama === '') continue;
+
+                    $rawMatchNo = isset($jMap['match_no']) ? $this->clean_cell(isset($dRow[$jMap['match_no']]) ? $dRow[$jMap['match_no']] : '') : '';
+                    if ($rawMatchNo === '' && isset($jMap['no'])) {
+                        $rawMatchNo = $this->clean_cell(isset($dRow[$jMap['no']]) ? $dRow[$jMap['no']] : '');
+                    }
+                    $autoNo++;
+                    $noPartai = (is_numeric($rawMatchNo) && (int)$rawMatchNo > 0) ? (int)$rawMatchNo : $autoNo;
+
+                    $rawKat    = isset($jMap['kategori']) ? $this->clean_cell(isset($dRow[$jMap['kategori']]) ? $dRow[$jMap['kategori']] : '') : '';
+                    $rawKelas  = isset($jMap['kelas']) ? $this->clean_cell(isset($dRow[$jMap['kelas']]) ? $dRow[$jMap['kelas']] : '') : '';
+                    $rawGender = isset($jMap['gender']) ? $this->clean_cell(isset($dRow[$jMap['gender']]) ? $dRow[$jMap['gender']] : '') : '';
+                    $rawPool   = isset($jMap['pool']) ? $this->clean_cell(isset($dRow[$jMap['pool']]) ? $dRow[$jMap['pool']] : '') : '';
+                    $rawBabak  = isset($jMap['babak']) ? $this->clean_cell(isset($dRow[$jMap['babak']]) ? $dRow[$jMap['babak']] : '') : '';
+
+                    $composed = $this->compose_kategori_kelas($rawKat, $rawKelas, $rawGender, $rawPool, 'JURUS');
+                    $items[] = array(
+                        'turnamen_id'      => $tid,
+                        'jenis'            => 'JURUS',
+                        'gelanggang_no'    => $defaultGelNo,
+                        'gelanggang_label' => $this->format_gelanggang_label($defaultGelNo),
+                        'sheet_name'       => mb_substr($sheetName, 0, 120),
+                        'source_file'      => mb_substr($sourceFile, 0, 255),
+                        'no_partai'        => $noPartai,
+                        'babak'            => mb_substr(trim((string)$rawBabak), 0, 100),
+                        'kategori_kelas'   => mb_substr($composed['kategori_kelas'], 0, 200),
+                        'kategori_sub'     => 'JURUS',
+                        'biru_nama'        => mb_substr($bNama, 0, 255),
+                        'biru_kontingen'   => mb_substr($bKont, 0, 255),
+                        'merah_nama'       => ($mNama !== '') ? mb_substr($mNama, 0, 255) : null,
+                        'merah_kontingen'  => ($mKont !== '') ? mb_substr($mKont, 0, 255) : null,
+                        'waktu'            => null,
+                        'nilai'            => null,
+                        'keterangan'       => null,
+                    );
+                }
+                return $items;
+            }
+        }
 
         // Cek dulu apakah sheet Jurus ini memakai format Battle (ada baris header kolom BIRU dan MERAH)
         for ($r = 1; $r <= min(20, $maxRow); $r++) {

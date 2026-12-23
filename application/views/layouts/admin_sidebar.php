@@ -369,11 +369,11 @@
   </nav>
   <div class="sidebar-footer">
     <div class="sidebar-footer-inner">
-      <div class="sidebar-footer-logo">
-        <img src="<?= base_url('assets/img/logo_818_project.jpg') ?>" alt="818_Project">
+      <div class="sidebar-footer-logo" style="background:transparent;">
+        <img src="<?= file_exists(FCPATH . 'assets/img/logo-818project.png') ? base_url('assets/img/logo-818project.png?v=20261219') : 'https://818-project.com/assets/img/logo-818project.png?v=20261219' ?>" alt="818-Project.com">
       </div>
       <div class="sidebar-footer-text">
-        <div class="sidebar-footer-brand">818_Project</div>
+        <div class="sidebar-footer-brand">818-Project.com</div>
         <div class="sidebar-footer-copy">&copy; <?= date('Y') ?> TheGhondrong818</div>
       </div>
     </div>

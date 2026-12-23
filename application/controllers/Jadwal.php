@@ -1722,8 +1722,9 @@ class Jadwal extends Admin_Controller
             redirect('jadwal/external');
         }
 
-        $mode        = strtolower(trim((string)$this->input->post('import_mode')));
-        $overrideGel = (int)$this->input->post('override_gelanggang');
+        $mode          = strtolower(trim((string)$this->input->post('import_mode')));
+        $overrideGel   = (int)$this->input->post('override_gelanggang');
+        $defaultKatSub = strtoupper(trim((string)$this->input->post('default_kat_sub')));
 
         // Kumpulkan file (mendukung single & multiple upload)
         $fileList = array();
@@ -1777,7 +1778,7 @@ class Jadwal extends Admin_Controller
             }
             $tmpTarget = $importDir . 'ext_' . strtolower($jenis) . '_' . time() . '_' . $idx . '.' . $ext;
             if (@move_uploaded_file($f['tmp_name'], $tmpTarget)) {
-                $res = $this->Jadwal_external_model->import_excel($tmpTarget, $f['name'], $this->turnamen_id, $jenis, $overrideGel);
+                $res = $this->Jadwal_external_model->import_excel($tmpTarget, $f['name'], $this->turnamen_id, $jenis, $overrideGel, $defaultKatSub);
                 @unlink($tmpTarget);
                 if (!empty($res['ok'])) {
                     $processedFiles++;
@@ -1894,32 +1895,45 @@ class Jadwal extends Admin_Controller
                 $pool = 'POOL ' . trim(preg_replace('/\s+/', ' ', strtoupper($mp[1])));
             }
 
-            // 3. KATEGORI (Jenjang)
+            // 3. KATEGORI (Jenjang) — utamakan teks persis di dalam kurung (...) agar varian seperti Usia Dini 1A / 2A / 2B tidak hilang
+            $formatJenjang = function($txt) {
+                $t = trim(preg_replace('/\s+/', ' ', (string)$txt));
+                if ($t === '') return '';
+                $t = ucwords(strtolower($t));
+                // Pastikan huruf setelah angka tetap kapital (mis. 1a -> 1A, 2a -> 2A, 2b -> 2B)
+                $t = preg_replace_callback('/(\d+)([a-z]+)/i', function($m) {
+                    return $m[1] . strtoupper($m[2]);
+                }, $t);
+                return $t;
+            };
+
             $kategori = '';
-            $jenjangPatterns = array(
-                '/\bPRA\s*USIA\s*DINI\b/i'     => 'Pra Usia Dini',
-                '/\bUSIA\s*DINI\s*1\b/i'       => 'Usia Dini 1',
-                '/\bUSIA\s*DINI\s*2\b/i'       => 'Usia Dini 2',
-                '/\bUSIA\s*DINI\b/i'           => 'Usia Dini',
-                '/\bPRA\s*REMAJA\b/i'          => 'Pra Remaja',
-                '/\bREMAJA\b/i'                => 'Remaja',
-                '/\bDEWASA\b/i'                => 'Dewasa',
-                '/\bMAHASISWA\b/i'             => 'Mahasiswa',
-                '/\bSD\s*1\b/i'                => 'Usia Dini 1',
-                '/\bSD\s*2\b/i'                => 'Usia Dini 2',
-                '/\bSMP\b/i'                   => 'Pra Remaja',
-                '/\bSMA\b/i'                   => 'Remaja',
-            );
-            foreach ($jenjangPatterns as $pat => $lbl) {
-                if (preg_match($pat, $upper)) {
-                    $kategori = $lbl;
-                    break;
-                }
+            if (preg_match('/^\(([^()]+)\)/', $raw, $mk)) {
+                $cleanK = trim(preg_replace('/\b(PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $mk[1]));
+                $kategori = $formatJenjang($cleanK);
             }
-            // Fallback jika ada teks dalam kurung di awal: (JENJANG ...)
-            if ($kategori === '' && preg_match('/^\(([^()]+)\)/', $raw, $mk)) {
-                $cleanK = trim(preg_replace('/\b(PRESTASI|PEMASALAN|PEMULA)\b/i', '', $mk[1]));
-                $kategori = ucwords(strtolower(trim($cleanK)));
+            if ($kategori === '') {
+                if (preg_match('/\bPRA\s*USIA\s*DINI(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
+                    $kategori = 'Pra Usia Dini' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
+                } elseif (preg_match('/\bUSIA\s*DINI\s*(\d+[A-Z]?)\b/i', $upper, $mj)) {
+                    $kategori = 'Usia Dini ' . strtoupper($mj[1]);
+                } elseif (preg_match('/\bUSIA\s*DINI\b/i', $upper)) {
+                    $kategori = 'Usia Dini';
+                } elseif (preg_match('/\bPRA\s*REMAJA(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
+                    $kategori = 'Pra Remaja' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
+                } elseif (preg_match('/\bREMAJA(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
+                    $kategori = 'Remaja' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
+                } elseif (preg_match('/\bDEWASA\b/i', $upper)) {
+                    $kategori = 'Dewasa';
+                } elseif (preg_match('/\bMAHASISWA\b/i', $upper)) {
+                    $kategori = 'Mahasiswa';
+                } elseif (preg_match('/\bSD\s*(\d+[A-Z]?)\b/i', $upper, $mj)) {
+                    $kategori = 'Usia Dini ' . strtoupper($mj[1]);
+                } elseif (preg_match('/\bSMP\b/i', $upper)) {
+                    $kategori = 'Pra Remaja';
+                } elseif (preg_match('/\bSMA\b/i', $upper)) {
+                    $kategori = 'Remaja';
+                }
             }
 
             // 4. KELAS (Tunggal Bebas, Tunggal, Ganda, Regu, Solo Kreatif, dll)
@@ -2151,31 +2165,45 @@ class Jadwal extends Admin_Controller
             }
 
             // 2. KATEGORI (Jenjang + " Prest" jika Prestasi)
+            // Utamakan teks persis di dalam kurung (...) agar Usia Dini 1, Usia Dini 1A, Usia Dini 2A, dst. tetap utuh
+            $formatJenjang = function($txt) {
+                $t = trim(preg_replace('/\s+/', ' ', (string)$txt));
+                if ($t === '') return '';
+                $t = ucwords(strtolower($t));
+                $t = preg_replace_callback('/(\d+)([a-z]+)/i', function($m) {
+                    return $m[1] . strtoupper($m[2]);
+                }, $t);
+                return $t;
+            };
+
             $isPrestasi = (strpos($upper, 'PRESTASI') !== FALSE || strpos($upper, 'PREST') !== FALSE || strpos($subU, 'PRESTASI') !== FALSE || strpos($subU, 'PREST') !== FALSE);
             $jenjang = '';
-            $jenjangPatterns = array(
-                '/\bPRA\s*USIA\s*DINI\b/i' => 'Pra Usia Dini',
-                '/\bUSIA\s*DINI\s*1\b/i'   => 'Usia Dini 1',
-                '/\bUSIA\s*DINI\s*2\b/i'   => 'Usia Dini 2',
-                '/\bUSIA\s*DINI\b/i'       => 'Usia Dini',
-                '/\bPRA\s*REMAJA\b/i'      => 'Pra Remaja',
-                '/\bREMAJA\b/i'            => 'Remaja',
-                '/\bDEWASA\b/i'            => 'Dewasa',
-                '/\bMAHASISWA\b/i'         => 'Mahasiswa',
-                '/\bSD\s*1\b/i'            => 'Usia Dini 1',
-                '/\bSD\s*2\b/i'            => 'Usia Dini 2',
-                '/\bSMP\b/i'               => 'Pra Remaja',
-                '/\bSMA\b/i'               => 'Remaja',
-            );
-            foreach ($jenjangPatterns as $pat => $lbl) {
-                if (preg_match($pat, $upper)) {
-                    $jenjang = $lbl;
-                    break;
-                }
-            }
-            if ($jenjang === '' && preg_match('/^\(([^()]+)\)/', $raw, $mk)) {
+            if (preg_match('/^\(([^()]+)\)/', $raw, $mk)) {
                 $cleanJ = trim(preg_replace('/\b(PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $mk[1]));
-                $jenjang = ucwords(strtolower($cleanJ));
+                $jenjang = $formatJenjang($cleanJ);
+            }
+            if ($jenjang === '') {
+                if (preg_match('/\bPRA\s*USIA\s*DINI(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
+                    $jenjang = 'Pra Usia Dini' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
+                } elseif (preg_match('/\bUSIA\s*DINI\s*(\d+[A-Z]?)\b/i', $upper, $mj)) {
+                    $jenjang = 'Usia Dini ' . strtoupper($mj[1]);
+                } elseif (preg_match('/\bUSIA\s*DINI\b/i', $upper)) {
+                    $jenjang = 'Usia Dini';
+                } elseif (preg_match('/\bPRA\s*REMAJA(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
+                    $jenjang = 'Pra Remaja' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
+                } elseif (preg_match('/\bREMAJA(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
+                    $jenjang = 'Remaja' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
+                } elseif (preg_match('/\bDEWASA\b/i', $upper)) {
+                    $jenjang = 'Dewasa';
+                } elseif (preg_match('/\bMAHASISWA\b/i', $upper)) {
+                    $jenjang = 'Mahasiswa';
+                } elseif (preg_match('/\bSD\s*(\d+[A-Z]?)\b/i', $upper, $mj)) {
+                    $jenjang = 'Usia Dini ' . strtoupper($mj[1]);
+                } elseif (preg_match('/\bSMP\b/i', $upper)) {
+                    $jenjang = 'Pra Remaja';
+                } elseif (preg_match('/\bSMA\b/i', $upper)) {
+                    $jenjang = 'Remaja';
+                }
             }
             $kategori = $jenjang;
             if ($kategori !== '' && $isPrestasi) {
@@ -2184,26 +2212,12 @@ class Jadwal extends Admin_Controller
 
             // 3. CLASS (misal D, E, A, B POOL 2, C POOL 3, UNDER, BEBAS)
             $classStr = preg_replace('/^\([^()]+\)\s*/', '', $raw);
-            $classStr = preg_replace('/\b(PRA\s*USIA\s*DINI|USIA\s*DINI\s*[12]?|PRA\s*REMAJA|REMAJA|DEWASA|MAHASISWA|PRESTASI|PREST|PEMASALAN|PEMULA|PUTRA|PUTRI|KELAS)\b/i', '', $classStr);
+            $classStr = preg_replace('/\b(PRA\s*USIA\s*DINI(?:\s*\d+[A-Z]?)?|USIA\s*DINI(?:\s*\d+[A-Z]?)?|PRA\s*REMAJA(?:\s*\d+[A-Z]?)?|REMAJA(?:\s*\d+[A-Z]?)?|DEWASA|MAHASISWA|PRESTASI|PREST|PEMASALAN|PEMULA|PUTRA|PUTRI|KELAS)\b/i', '', $classStr);
             $classStr = trim(preg_replace('/\s+/', ' ', $classStr));
             $classStr = strtoupper($classStr);
 
-            // 4. MATCH TYPE (Elimination / Semi Final / Final)
-            $bRaw = trim((string)$babakText);
-            $bUp  = strtoupper($bRaw);
-            if ($bUp === '' || strpos($bUp, 'PENYISIHAN') !== FALSE || strpos($bUp, 'ELIMINATION') !== FALSE
-                || strpos($bUp, '1/32') !== FALSE || strpos($bUp, '1/16') !== FALSE
-                || strpos($bUp, '1/8') !== FALSE || strpos($bUp, '1/4') !== FALSE
-                || strpos($bUp, 'PEREMPAT') !== FALSE || strpos($bUp, 'PERDELAPAN') !== FALSE
-                || strpos($bUp, 'PERENAMBELAS') !== FALSE || strpos($bUp, 'PERTIGAPULUHDUA') !== FALSE) {
-                $matchType = 'Elimination';
-            } elseif (strpos($bUp, 'SEMI') !== FALSE || $bUp === 'SF') {
-                $matchType = 'Semi Final';
-            } elseif ($bUp === 'FINAL') {
-                $matchType = 'Final';
-            } else {
-                $matchType = ucwords(strtolower($bRaw));
-            }
+            // 4. MATCH TYPE — pertahankan persis sesuai data babak yang diupload (tidak diubah)
+            $matchType = trim((string)$babakText);
 
             return array(
                 'class'      => $classStr,
@@ -2331,6 +2345,194 @@ class Jadwal extends Admin_Controller
 
         $writer = PHPExcel_IOFactory::createWriter($excel, 'Excel2007');
         $writer->save('php://output');
+        exit;
+    }
+
+    /**
+     * FUNGSI 2: Export Jadwal External ke Format Jadwal IPSI / Cetak (Gambar 3) (.xlsx)
+     * Menggunakan generator Jadwal_xlsx sehingga menghasilkan Kop Turnamen, Logo,
+     * dan tabel 2-baris per partai (PARTAI | BABAK | BIRU | KATEGORI / KELAS | MERAH | NILAI | NILAI)
+     * serta tabel Pool untuk Jurus / Seni.
+     */
+    public function external_export_jadwal()
+    {
+        $this->load->model('Jadwal_external_model');
+
+        $jenis = strtoupper(trim((string)$this->input->get('jenis')));
+        if (!in_array($jenis, array('JURUS', 'TANDING'), TRUE)) {
+            $jenis = '';
+        }
+        $gelanggang_no = (int)$this->input->get('gelanggang');
+        $q             = trim((string)$this->input->get('q'));
+
+        $rows = $this->Jadwal_external_model->get_list($this->turnamen_id, array(
+            'jenis'         => $jenis,
+            'gelanggang_no' => $gelanggang_no,
+            'q'             => $q,
+        ));
+
+        if (empty($rows)) {
+            $this->session->set_flashdata('error', 'Belum ada data Jadwal External untuk diexport ke Format Jadwal.');
+            redirect('jadwal/external');
+        }
+
+        // Kelompokkan per gelanggang
+        $byGel = array();
+        foreach ($rows as $r) {
+            $gNo = max(1, (int)$r->gelanggang_no);
+            if (!isset($byGel[$gNo])) {
+                $byGel[$gNo] = array(
+                    'label'         => !empty($r->gelanggang_label) ? strtoupper(trim((string)$r->gelanggang_label)) : ('GELANGGANG ' . $gNo),
+                    'jurus_pool'    => array(),
+                    'jurus_battle'  => array(),
+                    'tanding'       => array(),
+                );
+            }
+            if ($r->jenis === 'JURUS') {
+                if (trim((string)$r->merah_nama) !== '') {
+                    $byGel[$gNo]['jurus_battle'][] = $r;
+                } else {
+                    $byGel[$gNo]['jurus_pool'][] = $r;
+                }
+            } else {
+                $byGel[$gNo]['tanding'][] = $r;
+            }
+        }
+        ksort($byGel);
+
+        $excelSheets = array();
+        $usedSheetNames = array();
+        $makeSheetName = function($base) use (&$usedSheetNames) {
+            $clean = preg_replace('/[\\\\\\/\\?\\*\\[\\]:]/', ' ', trim((string)$base));
+            $clean = preg_replace('/\s+/', ' ', $clean);
+            if ($clean === '') $clean = 'SHEET';
+            $clean = substr($clean, 0, 31);
+            $cand = $clean;
+            $n = 2;
+            while (isset($usedSheetNames[strtoupper($cand)])) {
+                $suf = ' ' . $n++;
+                $cand = substr($clean, 0, 31 - strlen($suf)) . $suf;
+            }
+            $usedSheetNames[strtoupper($cand)] = TRUE;
+            return $cand;
+        };
+
+        $mapBattleRow = function($r, $seqNo, $defaultSub) {
+            $obj = new stdClass();
+            $obj->_exp_no               = ((int)$r->no_partai > 0) ? (int)$r->no_partai : $seqNo;
+            $obj->babak                 = trim((string)$r->babak);
+            $obj->_raw_babak            = trim((string)$r->babak);
+            $obj->sudut_biru_id         = null;
+            $obj->sudut_biru_label      = trim((string)$r->biru_nama);
+            $obj->biru_kontingen_nama   = trim((string)$r->biru_kontingen);
+            $obj->sudut_merah_id        = null;
+            $obj->sudut_merah_label     = trim((string)$r->merah_nama);
+            $obj->merah_kontingen_nama  = trim((string)$r->merah_kontingen);
+            $obj->kategori_id           = 0;
+            $obj->pool_no               = 1;
+            $obj->babak_order           = 0;
+            $obj->bracket_pos           = 0;
+            $obj->kategori_jenjang      = '';
+            $obj->kategori_nama         = trim((string)$r->kategori_kelas);
+            $obj->kategori_gender       = '';
+            $obj->kategori_jenis        = ($r->jenis === 'JURUS') ? 'SENI' : 'TANDING_PEMASALAN';
+            $obj->kategori_sub          = (trim((string)$r->kategori_sub) !== '') ? strtoupper(trim((string)$r->kategori_sub)) : $defaultSub;
+            $obj->_raw_kat_top          = strtoupper(trim((string)$r->kategori_kelas));
+            $obj->_raw_kat_bot          = $obj->kategori_sub;
+            return $obj;
+        };
+
+        foreach ($byGel as $gNo => $gData) {
+            $suffix = ' G' . $gNo;
+
+            // 1. Sheet Jurus Pool
+            if (!empty($gData['jurus_pool'])) {
+                $blocks = array();
+                $seq = 0;
+                foreach ($gData['jurus_pool'] as $jr) {
+                    $seq++;
+                    $title = (trim((string)$jr->kategori_kelas) !== '') ? strtoupper(trim((string)$jr->kategori_kelas)) : 'JADWAL JURUS';
+                    if (!isset($blocks[$title])) {
+                        $blocks[$title] = array(
+                            'title' => $title,
+                            'items' => array(),
+                        );
+                    }
+                    $obj = new stdClass();
+                    $obj->_exp_no                   = ((int)$jr->no_partai > 0) ? (int)$jr->no_partai : $seq;
+                    $obj->sudut_biru_label          = trim((string)$jr->biru_nama);
+                    $obj->biru_kontingen_nama       = trim((string)$jr->biru_kontingen);
+                    $obj->biru_kontingen_singkatan  = '';
+                    $blocks[$title]['items'][] = $obj;
+                }
+                $excelSheets[] = array(
+                    'name'          => $makeSheetName('JURUS' . $suffix),
+                    'type'          => 'jurus',
+                    'arena_label'   => $gData['label'],
+                    'blocks'        => array_values($blocks),
+                    'rows'          => array(),
+                    'feeder_no_map' => array(),
+                );
+            }
+
+            // 2. Sheet Jurus Battle
+            if (!empty($gData['jurus_battle'])) {
+                $battleRows = array();
+                $seq = 0;
+                foreach ($gData['jurus_battle'] as $jr) {
+                    $seq++;
+                    $battleRows[] = $mapBattleRow($jr, $seq, 'JURUS BATTLE');
+                }
+                $excelSheets[] = array(
+                    'name'          => $makeSheetName('JURUS BATTLE' . $suffix),
+                    'type'          => 'tanding',
+                    'arena_label'   => $gData['label'],
+                    'blocks'        => array(),
+                    'rows'          => $battleRows,
+                    'feeder_no_map' => array(),
+                );
+            }
+
+            // 3. Sheet Tanding (Format Gambar 3)
+            if (!empty($gData['tanding'])) {
+                $tandingRows = array();
+                $seq = 0;
+                foreach ($gData['tanding'] as $tr) {
+                    $seq++;
+                    $tandingRows[] = $mapBattleRow($tr, $seq, 'PEMASALAN');
+                }
+                $excelSheets[] = array(
+                    'name'          => $makeSheetName('TANDING' . $suffix),
+                    'type'          => 'tanding',
+                    'arena_label'   => $gData['label'],
+                    'blocks'        => array(),
+                    'rows'          => $tandingRows,
+                    'feeder_no_map' => array(),
+                );
+            }
+        }
+
+        $data = array(
+            'active_turnamen' => $this->active_turnamen,
+            'kat_pool_set'    => array(),
+            'excel_sheets'    => $excelSheets,
+        );
+
+        $this->load->library('jadwal_xlsx');
+        $binary = $this->jadwal_xlsx->build($data);
+
+        $slugJenis = ($jenis !== '') ? ('_' . ucfirst(strtolower($jenis))) : '';
+        $slugGel   = ($gelanggang_no > 0) ? ('_G' . $gelanggang_no) : '_Semua_Gelanggang';
+        $filename  = 'Jadwal_IPSI' . $slugJenis . $slugGel . '_' . date('Ymd_His') . '.xlsx';
+
+        while (ob_get_level() > 0) {
+            ob_end_clean();
+        }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Content-Length: ' . strlen($binary));
+        header('Cache-Control: max-age=0');
+        echo $binary;
         exit;
     }
 }

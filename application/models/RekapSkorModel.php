@@ -325,7 +325,10 @@ class RekapSkorModel extends CI_Model
         if (strpos($kat_u, 'JURUS') !== false || strpos($kat_u, 'SENI') !== false) {
             return 'JURUS';
         }
-        $seni_classes = ['TUNGGAL', 'GANDA', 'REGU', 'BEREGU', 'SOLO', 'SOLO KREATIF', 'TUNGGAL BEBAS', 'BEBAS'];
+        if (strpos($kat_u, 'TANDING') !== false) {
+            return 'TANDING';
+        }
+        $seni_classes = ['TUNGGAL BEBAS', 'TUNGGAL', 'GANDA', 'REGU', 'BEREGU', 'SOLO KREATIF', 'SOLO'];
         foreach ($seni_classes as $sc) {
             if ($kls_u === $sc || strpos($kls_u, $sc) !== false) {
                 return 'JURUS';
@@ -512,7 +515,7 @@ class RekapSkorModel extends CI_Model
             $this->db->group_start()
                 ->like('kategori', 'JURUS')
                 ->or_like('kategori', 'SENI')
-                ->or_where_in('kelas', ['TUNGGAL', 'GANDA', 'REGU', 'BEREGU', 'TUNGGAL BEBAS', 'BEBAS'])
+                ->or_where_in('kelas', ['TUNGGAL', 'GANDA', 'REGU', 'BEREGU', 'TUNGGAL BEBAS', 'SOLO', 'SOLO KREATIF'])
             ->group_end();
         } else {
             $this->db->where('kategori', $kategori);
@@ -3240,7 +3243,7 @@ class RekapSkorModel extends CI_Model
             ->group_start()
                 ->like('kategori', 'JURUS')
                 ->or_like('kategori', 'SENI')
-                ->or_where_in('kelas', ['TUNGGAL', 'GANDA', 'REGU', 'BEREGU', 'TUNGGAL BEBAS', 'BEBAS'])
+                ->or_where_in('kelas', ['TUNGGAL', 'GANDA', 'REGU', 'BEREGU', 'TUNGGAL BEBAS', 'SOLO', 'SOLO KREATIF'])
             ->group_end()
             ->group_start()
                 ->where('TRIM(match_type)', 'Final')
@@ -4671,8 +4674,12 @@ class RekapSkorModel extends CI_Model
             ];
         } else {
             // Kategori TANDING
-            $first_char = ord(substr($kelas_std, 0, 1));
-            $sort_order = $base_order + $first_char * 2 + ($gender_code === 'PUTRI' ? 1 : 0);
+            if (strpos($kelas_std, 'BEBAS') !== false || strpos($kelas_std, 'OPEN') !== false) {
+                $sort_order = $base_order + 220 + ($gender_code === 'PUTRI' ? 1 : 0);
+            } else {
+                $first_char = ord(substr($kelas_std, 0, 1));
+                $sort_order = $base_order + $first_char * 2 + ($gender_code === 'PUTRI' ? 1 : 0);
+            }
 
             $class_label = $jenjang_label . ' - Tanding Kelas ' . $kelas_std . ' ' . $gender_label;
 
