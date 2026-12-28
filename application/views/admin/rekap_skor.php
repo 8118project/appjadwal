@@ -55,158 +55,502 @@
         opacity: 1;
     }
     .nav-tabs-custom {
+        border-bottom: 1.5px solid #cbd5e1;
+        margin: 0 0 18px 0;
+        padding: 0;
         display: flex;
         flex-wrap: wrap;
-        gap: 6px;
-        border-bottom: 2px solid #e2e8f0;
-        margin-bottom: 16px;
-        padding-left: 0;
+        gap: 8px;
         list-style: none;
+    }
+    .nav-tabs-custom::before,
+    .nav-tabs-custom::after {
+        display: none !important;
+        content: none !important;
+    }
+    .nav-tabs-custom .nav-item {
+        margin: 0 0 -1.5px 0;
     }
     .nav-tabs-custom .nav-link {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 8px;
         font-weight: 700;
-        color: #64748b;
-        border: none;
-        border-bottom: 3px solid transparent;
-        padding: 9px 16px;
-        font-size: 13px;
+        color: #475569;
+        margin-right: 0 !important;
+        border: 1.5px solid #cbd5e1 !important;
+        border-bottom: 1.5px solid #cbd5e1 !important;
+        padding: 11px 20px;
+        font-size: 14px;
         text-decoration: none;
-        border-radius: 8px 8px 0 0;
-        transition: all 0.15s ease;
+        border-radius: 10px 10px 0 0 !important;
+        background: #f1f5f9 !important;
+        transition: all 0.16s ease;
     }
     .nav-tabs-custom .nav-link:hover {
-        color: #1e293b;
-        background: #f1f5f9;
+        color: #0f172a;
+        background: #e2e8f0 !important;
+        border-color: #94a3b8 !important;
     }
-    .nav-tabs-custom .nav-link.active {
-        color: #2563eb;
-        border-bottom-color: #2563eb;
-        background: #ffffff;
+    .nav-tabs-custom .nav-link.active,
+    .nav-tabs-custom .nav-link.active:hover,
+    .nav-tabs-custom .nav-link.active:focus {
+        color: #1d4ed8 !important;
+        background: #ffffff !important;
+        border: 1.5px solid #2563eb !important;
+        border-top: 3px solid #2563eb !important;
+        border-bottom: 2px solid #ffffff !important;
+        box-shadow: 0 -2px 6px rgba(37, 99, 235, 0.08);
     }
 
     .rekap-container {
-        padding: 23px;
+        padding: 20px 24px 36px;
         background-color: #f8fafc;
         min-height: 100vh;
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
 
-    .page-title-box {
+    /* Header & Action Toolbar */
+    .rekap-header-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 16px 20px;
+        margin-bottom: 18px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
-        gap: 17.2px;
-        margin-bottom: 23px;
+        gap: 14px;
+    }
+
+    .rekap-title-wrap {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        min-width: 0;
+    }
+
+    .rekap-title-icon {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+        color: #d97706;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+        border: 1px solid #fcd34d;
     }
 
     .page-title {
         color: #0f172a;
         font-weight: 800;
-        font-size: 21.3px;
-        display: flex;
-        align-items: center;
-        gap: 8.6px;
+        font-size: 21px;
         margin: 0;
         letter-spacing: -0.02em;
-    }
-
-    .page-title i {
-        color: #d97706;
+        line-height: 1.25;
     }
 
     .page-subtitle {
         color: #64748b;
-        font-size: 10.9px;
-        margin-top: 4px;
-        margin-bottom: 0;
+        font-size: 12.5px;
+        font-weight: 500;
+        margin: 3px 0 0 0;
+        line-height: 1.35;
+    }
+
+    .rekap-toolbar {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .rekap-toolbar .btn-toolbar-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-weight: 600;
+        font-size: 13px;
+        padding: 8px 14px;
+        border-radius: 9px;
+        border: 1px solid transparent;
+        transition: all 0.18s ease;
+        line-height: 1.25;
+        height: 39px;
+    }
+
+    .rekap-toolbar .btn-toolbar-item.dropdown-toggle::after {
+        display: none;
+    }
+
+    .rekap-toolbar .btn-toolbar-item > i {
+        font-size: 13.5px;
+    }
+
+    .btn-toolbar-primary {
+        background: #2563eb;
+        border-color: #1d4ed8 !important;
+        color: #ffffff !important;
+        box-shadow: 0 1px 2px rgba(37, 99, 235, 0.25);
+    }
+    .btn-toolbar-primary:hover,
+    .btn-toolbar-primary:focus {
+        background: #1d4ed8;
+        color: #ffffff !important;
+    }
+
+    .btn-toolbar-sync {
+        background: #eef2ff;
+        border-color: #c7d2fe !important;
+        color: #4338ca !important;
+    }
+    .btn-toolbar-sync:hover,
+    .btn-toolbar-sync:focus {
+        background: #e0e7ff;
+        color: #3730a3 !important;
+    }
+
+    .btn-toolbar-neutral {
+        background: #ffffff;
+        border-color: #cbd5e1 !important;
+        color: #334155 !important;
+    }
+    .btn-toolbar-neutral:hover,
+    .btn-toolbar-neutral:focus {
+        background: #f8fafc;
+        border-color: #94a3b8 !important;
+        color: #0f172a !important;
+    }
+
+    .rekap-toolbar .dropdown-menu {
+        border-radius: 11px;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 4px 10px -2px rgba(15, 23, 42, 0.05);
+        padding: 6px;
+        min-width: 235px;
+        margin-top: 6px;
+        z-index: 1050;
+    }
+
+    .rekap-toolbar .dropdown-menu .dropdown-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 12px;
+        border-radius: 7px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #334155;
+        transition: background 0.15s ease;
+    }
+
+    .rekap-toolbar .dropdown-menu .dropdown-item i {
+        width: 16px;
+        text-align: center;
+        font-size: 13.5px;
+    }
+
+    .rekap-toolbar .dropdown-menu .dropdown-item:hover {
+        background: #f1f5f9;
+        color: #0f172a;
+    }
+
+    .rekap-toolbar .dropdown-menu .dropdown-item.dropdown-item-danger {
+        color: #dc2626;
+    }
+    .rekap-toolbar .dropdown-menu .dropdown-item.dropdown-item-danger:hover {
+        background: #fef2f2;
+        color: #b91c1c;
+    }
+
+    .rekap-toolbar .dropdown-menu .dropdown-divider {
+        margin: 6px 4px;
+        border-top-color: #e2e8f0;
+    }
+
+    .rekap-toolbar .dropdown-header {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: #94a3b8;
+        padding: 6px 12px 4px;
+        margin: 0;
+    }
+
+    /* Uniform 6-Column KPI Grid */
+    .stat-grid {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    @media (max-width: 1199px) {
+        .stat-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 640px) {
+        .stat-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
     }
 
     .stat-card {
-        background: white;
-        padding: 12.6px 15.5px;
-        border-radius: 14px;
-        box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
-        border: 1px solid rgba(0, 0, 0, 0.06);
-        transition: all 0.25s ease;
+        background: #ffffff;
+        padding: 14px 16px;
+        border-radius: 12px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        border: 1px solid #e2e8f0;
+        border-top: 3px solid #cbd5e1;
+        transition: transform 0.2s ease, box-shadow 0.2s ease;
         position: relative;
         overflow: hidden;
-        height: 100%;
         display: flex;
         flex-direction: column;
-        justify-content: center;
+        justify-content: space-between;
+        min-height: 98px;
     }
 
     .stat-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
     }
 
-    .stat-number {
-        font-size: 20.1px;
-        font-weight: 800;
-        line-height: 1.2;
+    .stat-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        margin-bottom: 6px;
     }
 
     .stat-label {
-        font-size: 9.2px;
+        font-size: 11px;
         font-weight: 700;
         color: #64748b;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        margin-bottom: 4px;
+        margin: 0;
     }
 
-    .stat-icon {
-        position: absolute;
-        right: 14.4px;
-        top: 50%;
-        transform: translateY(-50%);
-        font-size: 28.8px;
-        opacity: 0.12;
+    .stat-icon-pill {
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 13px;
+        flex-shrink: 0;
+    }
+
+    .stat-number {
+        font-size: 24px;
+        font-weight: 800;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+    }
+
+    .stat-sub {
+        font-size: 11.5px;
+        font-weight: 600;
+        margin-top: 4px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Filter Card (2-Band Segmented Design) */
+    .filter-card {
+        background: #ffffff;
+        border: 1.5px solid #cbd5e1;
+        border-radius: 14px;
+        padding: 0;
+        margin-bottom: 18px;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+        overflow: hidden;
+    }
+
+    .filter-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+        padding: 14px 18px;
+        background: #ffffff;
+        border-left: 4px solid #2563eb;
+    }
+
+    .filter-row-divider {
+        border-top: 1.5px solid #cbd5e1;
+        background: #f8fafc;
+        border-left: 4px solid #0284c7;
+    }
+
+    .filter-row-label {
+        font-weight: 700;
+        color: #0f172a;
+        font-size: 12.5px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 185px;
+        flex-shrink: 0;
+        padding-right: 12px;
+        border-right: 1px solid #e2e8f0;
+    }
+
+    .filter-step-num {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11.5px;
+        font-weight: 800;
+        flex-shrink: 0;
+    }
+
+    .filter-step-num-blue {
+        background: #dbeafe;
+        color: #1d4ed8;
+    }
+
+    .filter-step-num-cyan {
+        background: #e0f2fe;
+        color: #0369a1;
+    }
+
+    .filter-pills-group {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 7px;
+        flex: 1;
+        min-width: 0;
+    }
+
+    .filter-row-actions {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        margin-left: auto;
+        flex-shrink: 0;
+    }
+
+    .filter-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #334155;
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+        text-decoration: none !important;
+        transition: all 0.16s ease;
+        line-height: 1.3;
+    }
+
+    .filter-pill:hover {
+        background: #f1f5f9;
+        border-color: #94a3b8;
+        color: #0f172a;
+    }
+
+    .filter-pill.active {
+        background: #2563eb;
+        border-color: transparent;
+        color: #ffffff;
+        box-shadow: 0 2px 5px rgba(37, 99, 235, 0.24);
+    }
+
+    .filter-pill .pill-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        background: #e2e8f0;
+        color: #334155;
+    }
+
+    .filter-pill.active .pill-count {
+        background: rgba(255, 255, 255, 0.24);
+        color: #ffffff;
+    }
+
+    .btn-filter-action {
+        border-radius: 999px;
+        font-weight: 600;
+        font-size: 12px;
+        padding: 5px 13px;
+        min-width: 146px;
+        height: 32px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: #ffffff;
+        border: 1.5px dashed #94a3b8;
+        color: #334155;
+        transition: all 0.15s ease;
+    }
+
+    .btn-filter-action:hover {
+        background: #f1f5f9;
+        border-color: #64748b;
+        color: #0f172a;
+    }
+
+    .btn-filter-action-active {
+        background: #2563eb;
+        border: 1.5px solid #1d4ed8;
+        color: #ffffff !important;
+    }
+
+    .btn-filter-action-teal {
+        background: #f0fdfa;
+        border: 1.5px dashed #14b8a6;
+        color: #0f766e;
+    }
+    .btn-filter-action-teal:hover {
+        background: #ccfbf1;
+        border-color: #0d9488;
+        color: #115e59;
     }
 
     .card-rekap {
         background: white;
-        border-radius: 16px;
-        box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+        border-radius: 14px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
         border: 1px solid #e2e8f0;
-        margin-bottom: 23px;
+        margin-bottom: 24px;
         overflow: hidden;
     }
 
     .card-rekap-header {
-        padding: 14.4px 17.2px;
+        padding: 16px 20px;
         border-bottom: 1px solid #f1f5f9;
         display: flex;
         justify-content: space-between;
         align-items: center;
         flex-wrap: wrap;
-        gap: 11.5px;
+        gap: 12px;
         background: #ffffff;
-    }
-
-    .nav-tabs-custom {
-        border-bottom: 2px solid #e2e8f0;
-        margin-bottom: 17.2px;
-    }
-
-    .nav-tabs-custom .nav-link {
-        font-weight: 700;
-        color: #64748b;
-        border: none;
-        border-bottom: 3px solid transparent;
-        padding: 8.6px 17.2px;
-        font-size: 11.5px;
-    }
-
-    .nav-tabs-custom .nav-link.active {
-        color: #2563eb;
-        border-bottom-color: #2563eb;
-        background: transparent;
     }
 
     /* Podium Ranking Medali */
@@ -268,27 +612,6 @@
         padding: 3px 8px;
         border-radius: 6px;
         font-size: 8.6px;
-    }
-
-    .filter-pill {
-        display: inline-block;
-        padding: 6px 14px;
-        border-radius: 20px;
-        font-size: 9.8px;
-        font-weight: 600;
-        color: #475569;
-        background: #f1f5f9;
-        margin-right: 6px;
-        margin-bottom: 6px;
-        text-decoration: none;
-        transition: all 0.2s;
-    }
-
-    .filter-pill:hover,
-    .filter-pill.active {
-        background: #2563eb;
-        color: #ffffff;
-        text-decoration: none;
     }
 
     /* Styling Lebih Besar, Jelas & Elegan untuk Data Partai & Scoring */
@@ -387,179 +710,252 @@
         </div>
     <?php endif; ?>
 
-    <!-- Title & Top Actions -->
-    <div class="page-title-box">
-        <div>
-            <h1 class="page-title">
-                <i class="fa fa-trophy"></i> Rekap Scoring & Perolehan Medali
-            </h1>
-            <p class="page-subtitle">
-                <?= htmlspecialchars($event['title'] ?? 'Event Aktif') ?> <?= !empty($event['tagline']) ? ' - ' . htmlspecialchars($event['tagline']) : '' ?>
-            </p>
+    <!-- Title & Grouped Action Toolbar -->
+    <div class="rekap-header-card">
+        <div class="rekap-title-wrap">
+            <div class="rekap-title-icon">
+                <i class="fa fa-trophy"></i>
+            </div>
+            <div>
+                <h1 class="page-title">Rekap Scoring &amp; Perolehan Medali</h1>
+                <p class="page-subtitle">
+                    <?= htmlspecialchars($event['title'] ?? 'Event Aktif') ?><?= !empty($event['tagline']) ? ' &mdash; ' . htmlspecialchars($event['tagline']) : '' ?>
+                </p>
+            </div>
         </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-            <button type="button" class="btn btn-primary" onclick="$('#modalUpload').modal('show');" style="font-weight: 700; border-radius: 10px; padding: 7px 13px; font-size: 12.5px; background: #2563eb; border-color: #1d4ed8;">
-                <i class="fa fa-upload"></i> Upload Rekap Tanding
-            </button>
-            <button type="button" class="btn btn-info" onclick="$('#modalUploadSeni').modal('show');" style="font-weight: 700; border-radius: 10px; padding: 7px 13px; font-size: 12.5px; background: #0284c7; border-color: #0369a1; color: white;">
-                <i class="fa fa-file-excel-o"></i> Upload Rekap Seni
-            </button>
-            <button type="button" class="btn" onclick="openUploadCustomModal();" style="font-weight: 700; border-radius: 10px; padding: 7px 13px; font-size: 12.5px; background: #0d9488; border-color: #0f766e; color: white;">
-                <i class="fa fa-upload"></i> Upload Rekap Custom
-            </button>
-            <button type="button" class="btn" onclick="openLiveWebModal();" style="font-weight: 700; border-radius: 10px; padding: 7px 13px; font-size: 12.5px; background: #6366f1; border-color: #4f46e5; color: white;">
-                <i class="fa fa-wifi"></i> Live Sync Web Gelanggang
-                <span id="liveSyncStatusBadge" class="badge" style="background: rgba(255,255,255,0.25); margin-left: 5px;">OFF</span>
-            </button>
-            <a href="<?= site_url('rekap/export_rekap_medali?jenjang=' . urlencode($jenjang_query_str ?? 'ALL') . '&jenis=' . urlencode($selected_jenis ?? 'ALL')) ?>" class="btn btn-success" style="font-weight: 700; border-radius: 10px; padding: 7px 13px; font-size: 12.5px;">
-                <i class="fa fa-file-excel-o"></i> Export Medali Excel
-            </a>
-            <a href="<?= site_url('rekap/export_pdf_rekap_medali?jenjang=' . urlencode($jenjang_query_str ?? 'ALL') . '&jenis=' . urlencode($selected_jenis ?? 'ALL')) ?>" target="_blank" class="btn btn-danger" style="font-weight: 700; border-radius: 10px; padding: 7px 13px; font-size: 12.5px; background: #e11d48; border-color: #be123c; color: white;">
-                <i class="fa fa-file-pdf-o"></i> Export Medali PDF
-            </a>
-            <a href="<?= site_url('backup') ?>" onclick="return confirm('Cadangkan database sekarang?\n\nFile SQL cadangan akan otomatis terunduh ke komputer Anda dan file database akan diperbarui dengan seluruh data terkini.');" class="btn btn-info" style="font-weight: 700; border-radius: 10px; padding: 7px 13px; font-size: 12.5px; background: #0284c7; border-color: #0369a1; color: white;">
-                <i class="fa fa-database"></i> Backup SQL
-            </a>
-            <button type="button" onclick="syncAllScoringBracket()" class="btn btn-success" style="font-weight: 700; border-radius: 10px; padding: 7px 12px; font-size: 12.5px; background: #059669; border-color: #047857; color: white;" title="Sinkronkan seluruh data kemenangan antara upload excel, live web, dan kelola bagan">
-                <i class="fa fa-refresh"></i> Sinkron Total Bagan &amp; Rekap
-            </button>
-            <?php if ($stats['total_partai'] > 0): ?>
-                <a href="<?= site_url('rekap/recalculate_medals') ?>" onclick="return confirm('Hitung ulang perolehan medali untuk semua partai berdasarkan aturan babak:\n1. Semi Final: Yang kalah mendapat Perunggu (Juara 3 Bersama)\n2. Final: Yang menang mendapat Emas (Juara 1), Yang kalah mendapat Perak (Juara 2)\n\nLanjutkan?');" class="btn btn-warning" style="font-weight: 700; border-radius: 10px; padding: 7px 12px; font-size: 12.5px; background: #f59e0b; border-color: #d97706; color: white;">
-                    <i class="fa fa-refresh"></i> Hitung Ulang Medali
-                </a>
-            <?php endif; ?>
-            <button type="button" onclick="window.print()" class="btn btn-default" style="font-weight: 700; border-radius: 10px; padding: 7px 12px; font-size: 12.5px;">
-                <i class="fa fa-print"></i> Cetak
-            </button>
-            <?php if ($stats['total_partai'] > 0): ?>
-                <button type="button" onclick="openResetModal('<?= !empty($selected_kategori) && $selected_kategori !== 'ALL' ? htmlspecialchars(addslashes($jenjang_query_str ?? $selected_kategori)) : 'ALL' ?>')" class="btn btn-outline-danger" style="color: #dc2626; border-color: #fca5a5; font-weight: 700; border-radius: 10px; padding: 7px 12px; font-size: 12.5px;">
-                    <i class="fa fa-trash"></i> Reset Data Rekap
+
+        <div class="rekap-toolbar">
+            <!-- 1. Dropdown Upload Rekap -->
+            <div class="btn-group">
+                <button type="button" class="btn btn-toolbar-item btn-toolbar-primary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-upload"></i>
+                    <span>Upload Rekap</span>
+                    <i class="fa fa-caret-down" style="margin-left: 2px; opacity: 0.85;"></i>
                 </button>
-            <?php endif; ?>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><h6 class="dropdown-header">Import File Excel</h6></li>
+                    <li>
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="$('#modalUpload').modal('show');">
+                            <i class="fa fa-upload text-primary"></i> Upload Rekap Tanding
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="$('#modalUploadSeni').modal('show');">
+                            <i class="fa fa-file-excel-o" style="color: #0284c7;"></i> Upload Rekap Seni
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="openUploadCustomModal();">
+                            <i class="fa fa-tags" style="color: #0d9488;"></i> Upload Rekap Custom
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- 2. Live Sync Web Gelanggang -->
+            <button type="button" class="btn btn-toolbar-item btn-toolbar-sync" onclick="openLiveWebModal();">
+                <i class="fa fa-wifi"></i>
+                <span>Live Sync</span>
+                <span id="liveSyncStatusBadge" class="badge" style="background: #6366f1; color: #ffffff; font-size: 10.5px; padding: 2px 8px; border-radius: 999px;">OFF</span>
+            </button>
+
+            <!-- 3. Dropdown Export & Cetak -->
+            <div class="btn-group">
+                <button type="button" class="btn btn-toolbar-item btn-toolbar-neutral dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-download" style="color: #059669;"></i>
+                    <span>Export &amp; Cetak</span>
+                    <i class="fa fa-caret-down" style="margin-left: 2px; opacity: 0.7;"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><h6 class="dropdown-header">Laporan Medali</h6></li>
+                    <li>
+                        <a class="dropdown-item" href="<?= site_url('rekap/export_rekap_medali?jenjang=' . urlencode($jenjang_query_str ?? 'ALL') . '&jenis=' . urlencode($selected_jenis ?? 'ALL')) ?>">
+                            <i class="fa fa-file-excel-o" style="color: #16a34a;"></i> Export Medali Excel
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item" href="<?= site_url('rekap/export_pdf_rekap_medali?jenjang=' . urlencode($jenjang_query_str ?? 'ALL') . '&jenis=' . urlencode($selected_jenis ?? 'ALL')) ?>" target="_blank">
+                            <i class="fa fa-file-pdf-o" style="color: #e11d48;"></i> Export Medali PDF
+                        </a>
+                    </li>
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="window.print();">
+                            <i class="fa fa-print" style="color: #475569;"></i> Cetak Halaman
+                        </a>
+                    </li>
+                </ul>
+            </div>
+
+            <!-- 4. Dropdown Utilitas -->
+            <div class="btn-group">
+                <button type="button" class="btn btn-toolbar-item btn-toolbar-neutral dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                    <i class="fa fa-cog" style="color: #64748b;"></i>
+                    <span>Utilitas</span>
+                    <i class="fa fa-caret-down" style="margin-left: 2px; opacity: 0.7;"></i>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><h6 class="dropdown-header">Sinkronisasi &amp; Data</h6></li>
+                    <li>
+                        <a class="dropdown-item" href="javascript:void(0)" onclick="syncAllScoringBracket()" title="Sinkronkan seluruh data kemenangan antara upload excel, live web, dan kelola bagan">
+                            <i class="fa fa-refresh" style="color: #059669;"></i> Sinkron Bagan &amp; Rekap
+                        </a>
+                    </li>
+                    <?php if ($stats['total_partai'] > 0): ?>
+                        <li>
+                            <a class="dropdown-item" href="<?= site_url('rekap/recalculate_medals') ?>" onclick="return confirm('Hitung ulang perolehan medali untuk semua partai berdasarkan aturan babak:\n1. Semi Final: Yang kalah mendapat Perunggu (Juara 3 Bersama)\n2. Final: Yang menang mendapat Emas (Juara 1), Yang kalah mendapat Perak (Juara 2)\n\nLanjutkan?');">
+                                <i class="fa fa-calculator" style="color: #d97706;"></i> Hitung Ulang Medali
+                            </a>
+                        </li>
+                    <?php endif; ?>
+                    <li>
+                        <a class="dropdown-item" href="<?= site_url('backup') ?>" onclick="return confirm('Cadangkan database sekarang?\n\nFile SQL cadangan akan otomatis terunduh ke komputer Anda dan file database akan diperbarui dengan seluruh data terkini.');">
+                            <i class="fa fa-database" style="color: #0284c7;"></i> Backup Database SQL
+                        </a>
+                    </li>
+                    <?php if ($stats['total_partai'] > 0): ?>
+                        <li><hr class="dropdown-divider"></li>
+                        <li>
+                            <a class="dropdown-item dropdown-item-danger" href="javascript:void(0)" onclick="openResetModal('<?= !empty($selected_kategori) && $selected_kategori !== 'ALL' ? htmlspecialchars(addslashes($jenjang_query_str ?? $selected_kategori)) : 'ALL' ?>')">
+                                <i class="fa fa-trash"></i> Reset Data Rekap
+                            </a>
+                        </li>
+                    <?php endif; ?>
+                </ul>
+            </div>
         </div>
     </div>
 
-    <!-- Summary Stats Cards -->
-    <div class="row" style="margin-bottom: 17.2px;">
-        <div class="col-md-2 col-sm-4 col-xs-6" style="margin-bottom: 12px;">
-            <div class="stat-card">
+    <!-- Summary Stats Cards (Uniform 6-Column Grid) -->
+    <div class="stat-grid">
+        <div class="stat-card" style="border-top-color: #475569;">
+            <div class="stat-card-top">
                 <div class="stat-label">Total Partai</div>
-                <div class="stat-number" style="color: #1e293b;"><?= number_format($stats['total_partai']) ?></div>
-                <?php if (($selected_jenjang ?? 'ALL') !== 'ALL' || ($selected_jenis ?? 'ALL') !== 'ALL'): ?>
-                    <?php
-                    $act_j = !empty($jenjang_filter_label) ? $jenjang_filter_label : (($selected_jenjang ?? 'ALL') !== 'ALL' ? (is_array($selected_jenjang) ? implode(', ', $selected_jenjang) : ucwords(strtolower($selected_jenjang))) : 'Semua Jenjang');
-                    $act_p = $selected_jenis_label ?? (($selected_jenis ?? 'ALL') !== 'ALL' ? $selected_jenis : 'Semua');
-                    ?>
-                    <div style="font-size: 11px; color: #2563eb; font-weight: 700; margin-top: 4px;" title="Filter: <?= htmlspecialchars($act_j . ' • ' . $act_p) ?>">
-                        <?= htmlspecialchars($act_j) ?> &bull; <?= htmlspecialchars($act_p) ?> <span style="color: #64748b;">(dari <?= number_format($stats_all['total_partai'] ?? $stats['total_partai']) ?>)</span>
-                    </div>
-                <?php else: ?>
-                    <div style="font-size: 11px; color: #16a34a; font-weight: 700; margin-top: 4px;">
-                        <i class="fa fa-check-circle"></i> <?= number_format($stats['bracket_updated']) ?> sinkron bagan
-                    </div>
-                <?php endif; ?>
-                <i class="fa fa-list-ol stat-icon" style="color: #64748b;"></i>
+                <div class="stat-icon-pill" style="background: #f1f5f9; color: #475569;">
+                    <i class="fa fa-list-ol"></i>
+                </div>
             </div>
+            <div class="stat-number" style="color: #0f172a;"><?= number_format($stats['total_partai']) ?></div>
+            <?php if (($selected_jenjang ?? 'ALL') !== 'ALL' || ($selected_jenis ?? 'ALL') !== 'ALL'): ?>
+                <?php
+                $act_j = !empty($jenjang_filter_label) ? $jenjang_filter_label : (($selected_jenjang ?? 'ALL') !== 'ALL' ? (is_array($selected_jenjang) ? implode(', ', $selected_jenjang) : ucwords(strtolower($selected_jenjang))) : 'Semua Jenjang');
+                $act_p = $selected_jenis_label ?? (($selected_jenis ?? 'ALL') !== 'ALL' ? $selected_jenis : 'Semua');
+                ?>
+                <div class="stat-sub" style="color: #2563eb;" title="Filter: <?= htmlspecialchars($act_j . ' • ' . $act_p) ?>">
+                    <?= htmlspecialchars($act_j) ?> &bull; <?= htmlspecialchars($act_p) ?> <span style="color: #64748b;">(dari <?= number_format($stats_all['total_partai'] ?? $stats['total_partai']) ?>)</span>
+                </div>
+            <?php else: ?>
+                <div class="stat-sub" style="color: #16a34a;">
+                    <i class="fa fa-check-circle"></i> <?= number_format($stats['bracket_updated']) ?> sinkron bagan
+                </div>
+            <?php endif; ?>
         </div>
-        <div class="col-md-2 col-sm-4 col-xs-6" style="margin-bottom: 12px;">
-            <div class="stat-card">
+
+        <div class="stat-card" style="border-top-color: #2563eb;">
+            <div class="stat-card-top">
                 <div class="stat-label">Kontingen</div>
-                <div class="stat-number" style="color: #2563eb;"><?= number_format($stats['total_kontingen']) ?></div>
-                <div style="font-size: 11px; color: #64748b; font-weight: 600; margin-top: 4px;">
-                    Tim peraih medali
+                <div class="stat-icon-pill" style="background: #eff6ff; color: #2563eb;">
+                    <i class="fa fa-shield"></i>
                 </div>
-                <i class="fa fa-shield stat-icon" style="color: #2563eb;"></i>
             </div>
+            <div class="stat-number" style="color: #1d4ed8;"><?= number_format($stats['total_kontingen']) ?></div>
+            <div class="stat-sub" style="color: #64748b;">Tim peraih medali</div>
         </div>
-        <div class="col-md-2 col-sm-4 col-xs-6" style="margin-bottom: 12px;">
-            <div class="stat-card" style="border-bottom: 3px solid #f59e0b;">
-                <div class="stat-label">Total Emas 🥇</div>
-                <div class="stat-number" style="color: #d97706;"><?= number_format($stats['total_gold']) ?></div>
-                <div style="font-size: 11px; color: #d97706; font-weight: 600; margin-top: 4px;">
-                    Medali Emas
+
+        <div class="stat-card" style="border-top-color: #f59e0b;">
+            <div class="stat-card-top">
+                <div class="stat-label">Total Emas</div>
+                <div class="stat-icon-pill" style="background: #fef3c7; color: #d97706;">
+                    <i class="fa fa-trophy"></i>
                 </div>
-                <i class="fa fa-trophy stat-icon" style="color: #f59e0b;"></i>
             </div>
+            <div class="stat-number" style="color: #b45309;"><?= number_format($stats['total_gold']) ?></div>
+            <div class="stat-sub" style="color: #d97706;">🥇 Medali Emas</div>
         </div>
-        <div class="col-md-2 col-sm-4 col-xs-6" style="margin-bottom: 12px;">
-            <div class="stat-card" style="border-bottom: 3px solid #94a3b8;">
-                <div class="stat-label">Total Perak 🥈</div>
-                <div class="stat-number" style="color: #64748b;"><?= number_format($stats['total_silver']) ?></div>
-                <div style="font-size: 11px; color: #64748b; font-weight: 600; margin-top: 4px;">
-                    Medali Perak
+
+        <div class="stat-card" style="border-top-color: #94a3b8;">
+            <div class="stat-card-top">
+                <div class="stat-label">Total Perak</div>
+                <div class="stat-icon-pill" style="background: #f1f5f9; color: #64748b;">
+                    <i class="fa fa-trophy"></i>
                 </div>
-                <i class="fa fa-trophy stat-icon" style="color: #94a3b8;"></i>
             </div>
+            <div class="stat-number" style="color: #475569;"><?= number_format($stats['total_silver']) ?></div>
+            <div class="stat-sub" style="color: #64748b;">🥈 Medali Perak</div>
         </div>
-        <div class="col-md-2 col-sm-4 col-xs-6" style="margin-bottom: 12px;">
-            <div class="stat-card" style="border-bottom: 3px solid #d97706;">
-                <div class="stat-label">Total Perunggu 🥉</div>
-                <div class="stat-number" style="color: #b45309;"><?= number_format($stats['total_bronze']) ?></div>
-                <div style="font-size: 11px; color: #b45309; font-weight: 600; margin-top: 4px;">
-                    Medali Perunggu
+
+        <div class="stat-card" style="border-top-color: #d97706;">
+            <div class="stat-card-top">
+                <div class="stat-label">Total Perunggu</div>
+                <div class="stat-icon-pill" style="background: #ffedd5; color: #c2410c;">
+                    <i class="fa fa-trophy"></i>
                 </div>
-                <i class="fa fa-trophy stat-icon" style="color: #d97706;"></i>
             </div>
+            <div class="stat-number" style="color: #9a3412;"><?= number_format($stats['total_bronze']) ?></div>
+            <div class="stat-sub" style="color: #c2410c;">🥉 Medali Perunggu</div>
         </div>
-        <div class="col-md-2 col-sm-4 col-xs-6" style="margin-bottom: 12px;">
-            <div class="stat-card" style="border-bottom: 3px solid #7c3aed; background: linear-gradient(135deg, #ffffff 0%, #f5f3ff 100%);">
-                <div class="stat-label">Semua Medali 🏅</div>
-                <div class="stat-number" style="color: #7c3aed;"><?= number_format($stats['total_medali']) ?></div>
-                <div style="font-size: 11px; color: #7c3aed; font-weight: 700; margin-top: 4px;">
-                    Grand Total Medali
+
+        <div class="stat-card" style="border-top-color: #7c3aed; background: linear-gradient(180deg, #ffffff 0%, #faf5ff 100%);">
+            <div class="stat-card-top">
+                <div class="stat-label">Semua Medali</div>
+                <div class="stat-icon-pill" style="background: #ede9fe; color: #7c3aed;">
+                    <i class="fa fa-star"></i>
                 </div>
-                <i class="fa fa-star stat-icon" style="color: #7c3aed;"></i>
             </div>
+            <div class="stat-number" style="color: #6d28d9;"><?= number_format($stats['total_medali']) ?></div>
+            <div class="stat-sub" style="color: #7c3aed;">🏅 Grand Total Medali</div>
         </div>
     </div>
 
     <!-- FILTER BAR TERPADU (2 TIER: JENJANG & KATEGORI PERTANDINGAN + CHECKLIST CUSTOM) -->
-    <div style="margin-bottom: 17.2px; background: #ffffff; padding: 18px 22px; border-radius: 14px; border: 1.5px solid #e2e8f0; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04);">
+    <div class="filter-card">
         <!-- TIER 1: KLASIFIKASI KATEGORI JENJANG -->
-        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed #e2e8f0;">
-            <span style="font-weight: 800; color: #1e293b; font-size: 10.9px; display: flex; align-items: center; gap: 6px; margin-right: 6px;">
-                <i class="fa fa-graduation-cap text-primary" style="font-size: 12.6px;"></i> 1. Kategori Jenjang:
+        <div class="filter-row">
+            <span class="filter-row-label">
+                <span class="filter-step-num filter-step-num-blue">1</span>
+                <span>Kategori Jenjang</span>
             </span>
-            <!-- Tombol Jenjang: Overall / Semua Jenjang -->
-            <?php
-            $is_jenjang_all = (empty($selected_jenjang) || $selected_jenjang === 'ALL') && empty($is_custom_jenjang);
-            $curr_jenis = $selected_jenis ?? 'ALL';
-            $curr_jenjang_str = $jenjang_query_str ?? 'ALL';
-            ?>
-            <a href="<?= site_url('rekap/skor?jenjang=ALL&jenis=' . urlencode($curr_jenis)) ?>" class="filter-pill <?= $is_jenjang_all ? 'active' : '' ?>" style="font-size: 10.6px; padding: 7px 14px; border-radius: 20px;">
-                Semua Jenjang (Overall) <span class="badge" style="background: <?= $is_jenjang_all ? '#ffffff' : '#cbd5e1' ?>; color: <?= $is_jenjang_all ? '#2563eb' : '#334155' ?>; margin-left: 5px; font-size: 11px;"><?= $jenjang_counts['ALL'] ?? count($rekap_list) ?></span>
-            </a>
-            <?php if (!empty($jenjang_list)): ?>
-                <?php foreach ($jenjang_list as $jenj): ?>
-                    <?php
-                    $is_j_active = empty($is_custom_jenjang) && ($selected_jenjang ?? '') === $jenj;
-                    $cnt_j = $jenjang_counts[$jenj] ?? 0;
-                    $j_title = ucwords(strtolower($jenj));
-                    ?>
-                    <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($jenj) . '&jenis=' . urlencode($curr_jenis)) ?>" class="filter-pill <?= $is_j_active ? 'active' : '' ?>" style="font-size: 10.6px; padding: 7px 14px; border-radius: 20px;">
-                        <?= htmlspecialchars($j_title) ?> <span class="badge" style="background: <?= $is_j_active ? '#ffffff' : '#cbd5e1' ?>; color: <?= $is_j_active ? '#2563eb' : '#334155' ?>; margin-left: 5px; font-size: 11px;"><?= $cnt_j ?></span>
-                    </a>
-                <?php endforeach; ?>
-            <?php endif; ?>
-
-            <!-- Tombol Buka/Tutup Checklist Pilihan Custom -->
-            <button type="button" class="btn btn-sm <?= !empty($is_custom_jenjang) ? 'btn-primary' : 'btn-default' ?>" onclick="toggleCustomJenjangBox()" style="border-radius: 20px; font-weight: 700; padding: 7px 15px; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; <?= !empty($is_custom_jenjang) ? 'background: #2563eb; color: #fff; border-color: #1d4ed8; box-shadow: 0 2px 5px rgba(37,99,235,0.25);' : 'background: #f8fafc; border: 1.5px dashed #94a3b8; color: #334155;' ?>">
-                <i class="fa fa-check-square-o"></i> 
-                <span>Checklist Kustom Jenjang</span>
-                <?php if (!empty($is_custom_jenjang)): ?>
-                    <span class="badge" style="background: #ffffff; color: #2563eb; font-size: 11px; margin-left: 4px;"><?= count($selected_jenjang_array) ?> Terpilih</span>
+            <div class="filter-pills-group">
+                <?php
+                $is_jenjang_all = (empty($selected_jenjang) || $selected_jenjang === 'ALL') && empty($is_custom_jenjang);
+                $curr_jenis = $selected_jenis ?? 'ALL';
+                $curr_jenjang_str = $jenjang_query_str ?? 'ALL';
+                ?>
+                <a href="<?= site_url('rekap/skor?jenjang=ALL&jenis=' . urlencode($curr_jenis)) ?>" class="filter-pill <?= $is_jenjang_all ? 'active' : '' ?>">
+                    Semua Jenjang <span class="pill-count"><?= $jenjang_counts['ALL'] ?? count($rekap_list) ?></span>
+                </a>
+                <?php if (!empty($jenjang_list)): ?>
+                    <?php foreach ($jenjang_list as $jenj): ?>
+                        <?php
+                        $is_j_active = empty($is_custom_jenjang) && ($selected_jenjang ?? '') === $jenj;
+                        $cnt_j = $jenjang_counts[$jenj] ?? 0;
+                        $j_title = ucwords(strtolower($jenj));
+                        ?>
+                        <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($jenj) . '&jenis=' . urlencode($curr_jenis)) ?>" class="filter-pill <?= $is_j_active ? 'active' : '' ?>">
+                            <?= htmlspecialchars($j_title) ?> <span class="pill-count"><?= $cnt_j ?></span>
+                        </a>
+                    <?php endforeach; ?>
                 <?php endif; ?>
-            </button>
+            </div>
+            <div class="filter-row-actions">
+                <button type="button" class="btn btn-sm btn-filter-action <?= !empty($is_custom_jenjang) ? 'btn-filter-action-active' : '' ?>" onclick="toggleCustomJenjangBox()">
+                    <i class="fa fa-check-square-o"></i>
+                    <span>Checklist Kustom</span>
+                    <?php if (!empty($is_custom_jenjang)): ?>
+                        <span class="badge" style="background: #ffffff; color: #2563eb; font-size: 10px; padding: 2px 6px;"><?= count($selected_jenjang_array) ?></span>
+                    <?php endif; ?>
+                </button>
+            </div>
         </div>
 
         <!-- PANEL CHECKLIST KUSTOM JENJANG (MULTI-SELECT) -->
-        <div id="customJenjangBox" style="<?= !empty($is_custom_jenjang) ? '' : 'display: none;' ?> margin-bottom: 14px; padding: 14px 18px; background: #f8fafc; border: 1.5px solid #cbd5e1; border-radius: 12px;">
+        <div id="customJenjangBox" style="<?= !empty($is_custom_jenjang) ? '' : 'display: none;' ?> padding: 14px 18px; background: #eff6ff; border-top: 1px solid #bfdbfe; border-left: 4px solid #2563eb;">
             <form method="GET" action="<?= site_url('rekap/skor') ?>" id="formCustomJenjang">
                 <input type="hidden" name="jenis" value="<?= htmlspecialchars($selected_jenis ?? 'ALL') ?>">
                 <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
-                    <div style="font-weight: 800; color: #1e293b; font-size: 10.6px;">
+                    <div style="font-weight: 700; color: #1e293b; font-size: 12.5px;">
                         <i class="fa fa-sliders text-primary"></i> Checklist Pilihan Rekapan Medali Jenjang:
-                        <span style="font-weight: normal; color: #64748b; font-size: 9.8px; margin-left: 6px;">(Centang satu atau lebih jenjang, misal: Usia Dini + Pra Remaja)</span>
+                        <span style="font-weight: normal; color: #64748b; font-size: 11.5px; margin-left: 4px;">(Centang satu atau lebih jenjang, misal: Usia Dini + Pra Remaja)</span>
                     </div>
                     <div style="display: flex; gap: 6px;">
                         <button type="button" class="btn btn-xs btn-default" onclick="checkAllJenjang(true)" style="font-weight: 600; border-radius: 6px;">
@@ -578,26 +974,26 @@
                             $is_chk = in_array($jenj, $selected_jenjang_array ?? []);
                             $cnt_j = $jenjang_counts[$jenj] ?? 0;
                             ?>
-                            <label class="jenjang-checkbox-card" style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; background: <?= $is_chk ? '#eff6ff' : '#ffffff' ?>; border: 1.5px solid <?= $is_chk ? '#3b82f6' : '#e2e8f0' ?>; border-radius: 10px; cursor: pointer; user-select: none; font-size: 10.4px; font-weight: 600; color: <?= $is_chk ? '#1d4ed8' : '#334155' ?>; transition: all 0.15s ease;">
-                                <input type="checkbox" name="jenjang[]" value="<?= htmlspecialchars($jenj) ?>" <?= $is_chk ? 'checked' : '' ?> onchange="onJenjangCheckboxChange(this)" style="width: 17px; height: 17px; cursor: pointer; accent-color: #2563eb;">
+                            <label class="jenjang-checkbox-card" style="display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; background: <?= $is_chk ? '#eff6ff' : '#ffffff' ?>; border: 1.5px solid <?= $is_chk ? '#3b82f6' : '#e2e8f0' ?>; border-radius: 9px; cursor: pointer; user-select: none; font-size: 12.5px; font-weight: 600; color: <?= $is_chk ? '#1d4ed8' : '#334155' ?>; transition: all 0.15s ease;">
+                                <input type="checkbox" name="jenjang[]" value="<?= htmlspecialchars($jenj) ?>" <?= $is_chk ? 'checked' : '' ?> onchange="onJenjangCheckboxChange(this)" style="width: 16px; height: 16px; cursor: pointer; accent-color: #2563eb; margin: 0;">
                                 <span><?= htmlspecialchars(ucwords(strtolower($jenj))) ?></span>
-                                <span class="badge" style="background: <?= $is_chk ? '#2563eb' : '#cbd5e1' ?>; color: <?= $is_chk ? '#ffffff' : '#334155' ?>; font-size: 10.5px;"><?= $cnt_j ?> Partai</span>
+                                <span class="badge" style="background: <?= $is_chk ? '#2563eb' : '#cbd5e1' ?>; color: <?= $is_chk ? '#ffffff' : '#334155' ?>; font-size: 10px;"><?= $cnt_j ?></span>
                             </label>
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
 
-                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid #e2e8f0;">
-                    <div style="font-size: 9.8px; color: #64748b;">
+                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding-top: 10px; border-top: 1px solid #bfdbfe;">
+                    <div style="font-size: 12px; color: #64748b;">
                         <span id="customJenjangSelectedCount" style="font-weight: 800; color: #2563eb;"><?= count($selected_jenjang_array ?? []) ?></span> jenjang dicentang.
                     </div>
                     <div style="display: flex; gap: 8px;">
-                        <button type="submit" class="btn btn-sm btn-primary" style="font-weight: 700; border-radius: 8px; padding: 7px 20px; background: #2563eb; border-color: #1d4ed8;">
-                            <i class="fa fa-calculator"></i> Hitung &amp; Terapkan Rekapan Terpilih
+                        <button type="submit" class="btn btn-sm btn-primary" style="font-weight: 700; border-radius: 8px; padding: 6px 16px; background: #2563eb; border-color: #1d4ed8;">
+                            <i class="fa fa-calculator"></i> Terapkan Rekapan
                         </button>
                         <?php if (!empty($is_custom_jenjang)): ?>
-                            <a href="<?= site_url('rekap/skor?jenjang=ALL&jenis=' . urlencode($curr_jenis)) ?>" class="btn btn-sm btn-default" style="font-weight: 600; border-radius: 8px; padding: 7px 14px;">
-                                <i class="fa fa-refresh"></i> Reset ke Overall
+                            <a href="<?= site_url('rekap/skor?jenjang=ALL&jenis=' . urlencode($curr_jenis)) ?>" class="btn btn-sm btn-default" style="font-weight: 600; border-radius: 8px; padding: 6px 12px;">
+                                <i class="fa fa-refresh"></i> Reset
                             </a>
                         <?php endif; ?>
                         <button type="button" class="btn btn-sm btn-default" onclick="$('#customJenjangBox').slideUp();" style="border-radius: 8px;">
@@ -609,51 +1005,52 @@
         </div>
 
         <!-- TIER 2: KLASIFIKASI KATEGORI PERTANDINGAN (TANDING & JURUS) -->
-        <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 8px;">
-            <span style="font-weight: 800; color: #1e293b; font-size: 10.9px; display: flex; align-items: center; gap: 6px; margin-right: 6px;">
-                <i class="fa fa-cubes text-info" style="font-size: 12.6px;"></i> 2. Kategori Pertandingan:
+        <div class="filter-row filter-row-divider">
+            <span class="filter-row-label">
+                <span class="filter-step-num filter-step-num-cyan">2</span>
+                <span>Kategori Pertandingan</span>
             </span>
-            <?php
-            $curr_jenjang_param = $jenjang_query_str ?? 'ALL';
-            $is_jenis_all = empty($selected_jenis) || $selected_jenis === 'ALL';
-            $is_jenis_tanding = ($selected_jenis ?? '') === 'TANDING';
-            $is_jenis_jurus = ($selected_jenis ?? '') === 'JURUS';
-            ?>
-            <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($curr_jenjang_param) . '&jenis=ALL') ?>" class="filter-pill <?= $is_jenis_all ? 'active' : '' ?>" style="font-size: 10.6px; padding: 6px 14px; border-radius: 20px; background: <?= $is_jenis_all ? '#0284c7' : '#f1f5f9' ?>; color: <?= $is_jenis_all ? '#ffffff' : '#475569' ?>;">
-                Semua Pertandingan (Tanding &amp; Jurus) <span class="badge" style="background: <?= $is_jenis_all ? '#ffffff' : '#cbd5e1' ?>; color: <?= $is_jenis_all ? '#0284c7' : '#334155' ?>; margin-left: 5px; font-size: 11px;"><?= $jenis_counts['ALL'] ?? 0 ?></span>
-            </a>
-            <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($curr_jenjang_param) . '&jenis=TANDING') ?>" class="filter-pill <?= $is_jenis_tanding ? 'active' : '' ?>" style="font-size: 10.6px; padding: 6px 14px; border-radius: 20px; background: <?= $is_jenis_tanding ? '#d97706' : '#f1f5f9' ?>; color: <?= $is_jenis_tanding ? '#ffffff' : '#475569' ?>;">
-                🥊 Tanding (Kelas A, B, C...) <span class="badge" style="background: <?= $is_jenis_tanding ? '#ffffff' : '#cbd5e1' ?>; color: <?= $is_jenis_tanding ? '#d97706' : '#334155' ?>; margin-left: 5px; font-size: 11px;"><?= $jenis_counts['TANDING'] ?? 0 ?></span>
-            </a>
-            <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($curr_jenjang_param) . '&jenis=JURUS') ?>" class="filter-pill <?= $is_jenis_jurus ? 'active' : '' ?>" style="font-size: 10.6px; padding: 6px 14px; border-radius: 20px; background: <?= $is_jenis_jurus ? '#7c3aed' : '#f1f5f9' ?>; color: <?= $is_jenis_jurus ? '#ffffff' : '#475569' ?>;">
-                🥋 Jurus / Seni (Tunggal, Ganda, Regu, Tunggal Bebas) <span class="badge" style="background: <?= $is_jenis_jurus ? '#ffffff' : '#cbd5e1' ?>; color: <?= $is_jenis_jurus ? '#7c3aed' : '#334155' ?>; margin-left: 5px; font-size: 11px;"><?= $jenis_counts['JURUS'] ?? 0 ?></span>
-            </a>
-            <?php if (!empty($custom_categories)): ?>
-                <?php foreach ($custom_categories as $cc): ?>
-                    <?php
-                    $cc_code = strtoupper($cc['code']);
-                    $cc_color = !empty($cc['color']) ? $cc['color'] : '#0d9488';
-                    $cc_icon  = !empty($cc['icon']) ? $cc['icon'] : 'fa-tag';
-                    $is_cc_active = ($selected_jenis ?? '') === $cc_code;
-                    $cnt_cc = $jenis_counts[$cc_code] ?? 0;
-                    ?>
-                    <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($curr_jenjang_param) . '&jenis=' . urlencode($cc_code)) ?>" class="filter-pill <?= $is_cc_active ? 'active' : '' ?>" style="font-size: 10.6px; padding: 6px 14px; border-radius: 20px; background: <?= $is_cc_active ? htmlspecialchars($cc_color) : '#f1f5f9' ?>; color: <?= $is_cc_active ? '#ffffff' : '#475569' ?>;">
-                        <i class="fa <?= htmlspecialchars($cc_icon) ?>"></i> <?= htmlspecialchars($cc['name']) ?> <span class="badge" style="background: <?= $is_cc_active ? '#ffffff' : '#cbd5e1' ?>; color: <?= $is_cc_active ? htmlspecialchars($cc_color) : '#334155' ?>; margin-left: 5px; font-size: 11px;"><?= $cnt_cc ?></span>
+            <div class="filter-pills-group">
+                <?php
+                $curr_jenjang_param = $jenjang_query_str ?? 'ALL';
+                $is_jenis_all = empty($selected_jenis) || $selected_jenis === 'ALL';
+                $is_jenis_tanding = ($selected_jenis ?? '') === 'TANDING';
+                $is_jenis_jurus = ($selected_jenis ?? '') === 'JURUS';
+                ?>
+                <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($curr_jenjang_param) . '&jenis=ALL') ?>" class="filter-pill <?= $is_jenis_all ? 'active' : '' ?>" style="<?= $is_jenis_all ? 'background: #0284c7; color: #ffffff;' : '' ?>">
+                    Semua Pertandingan <span class="pill-count"><?= $jenis_counts['ALL'] ?? 0 ?></span>
+                </a>
+                <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($curr_jenjang_param) . '&jenis=TANDING') ?>" class="filter-pill <?= $is_jenis_tanding ? 'active' : '' ?>" style="<?= $is_jenis_tanding ? 'background: #d97706; color: #ffffff;' : '' ?>">
+                    🥊 Tanding <span class="pill-count"><?= $jenis_counts['TANDING'] ?? 0 ?></span>
+                </a>
+                <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($curr_jenjang_param) . '&jenis=JURUS') ?>" class="filter-pill <?= $is_jenis_jurus ? 'active' : '' ?>" style="<?= $is_jenis_jurus ? 'background: #7c3aed; color: #ffffff;' : '' ?>">
+                    🥋 Jurus / Seni <span class="pill-count"><?= $jenis_counts['JURUS'] ?? 0 ?></span>
+                </a>
+                <?php if (!empty($custom_categories)): ?>
+                    <?php foreach ($custom_categories as $cc): ?>
+                        <?php
+                        $cc_code = strtoupper($cc['code']);
+                        $cc_color = !empty($cc['color']) ? $cc['color'] : '#0d9488';
+                        $cc_icon  = !empty($cc['icon']) ? $cc['icon'] : 'fa-tag';
+                        $is_cc_active = ($selected_jenis ?? '') === $cc_code;
+                        $cnt_cc = $jenis_counts[$cc_code] ?? 0;
+                        ?>
+                        <a href="<?= site_url('rekap/skor?jenjang=' . urlencode($curr_jenjang_param) . '&jenis=' . urlencode($cc_code)) ?>" class="filter-pill <?= $is_cc_active ? 'active' : '' ?>" style="<?= $is_cc_active ? 'background: ' . htmlspecialchars($cc_color) . '; color: #ffffff;' : '' ?>">
+                            <i class="fa <?= htmlspecialchars($cc_icon) ?>"></i> <?= htmlspecialchars($cc['name']) ?> <span class="pill-count"><?= $cnt_cc ?></span>
+                        </a>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+            <div class="filter-row-actions">
+                <button type="button" class="btn btn-sm btn-filter-action btn-filter-action-teal" onclick="openManageCustomCategories();">
+                    <i class="fa fa-plus-circle"></i> Kategori Custom
+                </button>
+                <?php if (($selected_jenjang ?? 'ALL') !== 'ALL' || ($selected_jenis ?? 'ALL') !== 'ALL' || !empty($is_custom_jenjang)): ?>
+                    <a href="<?= site_url('rekap/skor?jenjang=ALL&jenis=ALL') ?>" class="btn btn-sm btn-filter-action" style="border-style: solid; border-color: #bfdbfe; color: #1d4ed8; background: #eff6ff;">
+                        <i class="fa fa-refresh"></i> Reset
                     </a>
-                <?php endforeach; ?>
-            <?php endif; ?>
-
-            <button type="button" class="btn btn-sm btn-default" onclick="openManageCustomCategories();" style="border-radius: 20px; font-weight: 700; padding: 6px 14px; display: inline-flex; align-items: center; gap: 6px; background: #f0fdfa; border: 1.5px dashed #0d9488; color: #0f766e;">
-                <i class="fa fa-plus-circle"></i> Kelola Kategori Custom
-            </button>
-
-            <?php if (($selected_jenjang ?? 'ALL') !== 'ALL' || ($selected_jenis ?? 'ALL') !== 'ALL' || !empty($is_custom_jenjang)): ?>
-                <div style="margin-left: auto;">
-                    <a href="<?= site_url('rekap/skor?jenjang=ALL&jenis=ALL') ?>" class="btn btn-xs btn-outline-primary" style="font-weight: 700; border-radius: 8px; padding: 6px 14px; border: 1.5px solid #bfdbfe; color: #1e40af; background: #eff6ff;">
-                        <i class="fa fa-refresh"></i> Reset ke Keseluruhan (Overall)
-                    </a>
-                </div>
-            <?php endif; ?>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 
@@ -689,23 +1086,23 @@
 
     <!-- Alert Indikator Kemiripan Kontingen (Typo / Spasi) -->
     <?php if (!empty($similar_warnings)): ?>
-        <div class="alert alert-warning" style="background: #fffbeb; border: 1.5px solid #fde68a; border-radius: 12px; padding: 16px 20px; margin-bottom: 24px; box-shadow: 0 4px 6px -1px rgba(245, 158, 11, 0.08);">
-            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
-                <div style="display: flex; gap: 14px; align-items: center;">
-                    <div style="background: #fef3c7; color: #b45309; width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; border: 1px solid #fde68a;">
+        <div class="alert alert-warning" style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; box-shadow: 0 1px 3px rgba(245, 158, 11, 0.06);">
+            <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
+                <div style="display: flex; gap: 12px; align-items: center;">
+                    <div style="background: #fef3c7; color: #b45309; width: 36px; height: 36px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; border: 1px solid #fde68a;">
                         <i class="fa fa-exclamation-triangle"></i>
                     </div>
                     <div>
-                        <h4 style="margin: 0 0 4px 0; color: #92400e; font-weight: 800; font-size: 12.1px;">
-                            Terdeteksi <?= count($similar_warnings) ?> Pasang Kontingen dengan Kemiripan Nama!
+                        <h4 style="margin: 0 0 2px 0; color: #92400e; font-weight: 700; font-size: 13.5px;">
+                            Terdeteksi <?= count($similar_warnings) ?> Pasang Kontingen dengan Kemiripan Nama
                         </h4>
-                        <p style="margin: 0; color: #78350f; font-size: 10.1px; line-height: 1.4;">
-                            Ada kemungkinan <strong>typo</strong>, <strong>spasi ganda</strong>, atau <strong>singkatan berbeda</strong> di data Excel. Cek ulang file Excel Anda atau review dan gabungkan melalui tombol di samping.
+                        <p style="margin: 0; color: #78350f; font-size: 12px; line-height: 1.4;">
+                            Ada kemungkinan <strong>typo</strong>, <strong>spasi ganda</strong>, atau <strong>singkatan berbeda</strong> di data Excel. Cek ulang atau gabungkan lewat tombol di samping.
                         </p>
                     </div>
                 </div>
                 <div>
-                    <button type="button" class="btn btn-warning" onclick="$('#modalReviewSimilar').modal('show');" style="font-weight: 700; border-radius: 8px; padding: 8px 18px; background: #f59e0b; border-color: #d97706; color: white;">
+                    <button type="button" class="btn btn-sm btn-warning" onclick="$('#modalReviewSimilar').modal('show');" style="font-weight: 700; border-radius: 8px; padding: 7px 14px; background: #f59e0b; border-color: #d97706; color: white;">
                         <i class="fa fa-search"></i> Review Kemiripan (<?= count($similar_warnings) ?>)
                     </button>
                 </div>
@@ -753,9 +1150,6 @@
                         <h4 style="margin: 0; font-weight: 800; color: #0f172a;">
                             <i class="fa fa-medal"></i> Tabel Peringkat Medali Kontingen
                         </h4>
-                        <small style="color: #64748b;">
-                            Urutan: Emas terbanyak, Perak terbanyak, Perunggu terbanyak, Total Medali.
-                        </small>
                     </div>
                     <?php if (!empty($medal_tally)): ?>
                         <?php
@@ -780,8 +1174,8 @@
                         </div>
                     <?php endif; ?>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-hover" id="tableMedali" style="margin: 0;">
+                <div class="table-responsive" style="padding: 14px 20px 18px;">
+                    <table class="table table-hover" id="tableMedali" style="margin: 0; width: 100%;">
                         <thead>
                             <tr style="background: #f8fafc; color: #475569; font-weight: 800; font-size: 9.8px; text-transform: uppercase;">
                                 <th class="text-center" style="width: 80px;">Peringkat</th>
@@ -2288,7 +2682,7 @@
         isAutoSyncActive = false;
         localStorage.removeItem('drowing_auto_sync_active');
         $('#btnToggleAutoSync').removeClass('btn-danger').addClass('btn-default').html('<i class="fa fa-play text-success"></i> Mulai Auto-Sync Real-time');
-        $('#liveSyncStatusBadge').css('background', 'rgba(255,255,255,0.25)').text('OFF');
+        $('#liveSyncStatusBadge').css('background', '#6366f1').text('OFF');
     }
 
     $(document).ready(function() {
