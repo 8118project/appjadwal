@@ -1837,6 +1837,83 @@ class Jadwal extends Admin_Controller
     }
 
     /**
+     * Ekstrak grup tanda kurung terluar pertama secara seimbang (mendukung kurung bersarang).
+     * Contoh: "(USIA DII 1/TK (5-6 TAHUN)) A PUTRA"
+     *   -> before: "", inside: "USIA DII 1/TK (5-6 TAHUN)", after: "A PUTRA", has_paren: true
+     */
+    private function split_external_paren($raw)
+    {
+        $s = trim((string)$raw);
+        $openPos = strpos($s, '(');
+        if ($openPos === FALSE) {
+            return array(
+                'has_paren' => FALSE,
+                'before'    => $s,
+                'inside'    => '',
+                'after'     => '',
+            );
+        }
+
+        $len = strlen($s);
+        $depth = 0;
+        $closePos = -1;
+        for ($i = $openPos; $i < $len; $i++) {
+            $ch = $s[$i];
+            if ($ch === '(') {
+                $depth++;
+            } elseif ($ch === ')') {
+                $depth--;
+                if ($depth === 0) {
+                    $closePos = $i;
+                    break;
+                }
+            }
+        }
+
+        // Fallback jika tanda kurung tidak seimbang: ambil tanda kurung tutup terakhir
+        if ($closePos === -1) {
+            $lastClose = strrpos($s, ')');
+            if ($lastClose !== FALSE && $lastClose > $openPos) {
+                $closePos = $lastClose;
+            } else {
+                return array(
+                    'has_paren' => FALSE,
+                    'before'    => $s,
+                    'inside'    => '',
+                    'after'     => '',
+                );
+            }
+        }
+
+        return array(
+            'has_paren' => TRUE,
+            'before'    => trim(substr($s, 0, $openPos)),
+            'inside'    => trim(substr($s, $openPos + 1, $closePos - $openPos - 1)),
+            'after'     => trim(substr($s, $closePos + 1)),
+        );
+    }
+
+    /**
+     * Format label jenjang/kategori secara dinamis (Title Case + pertahankan akronim & kode angka+huruf).
+     */
+    private function format_external_jenjang($txt)
+    {
+        $t = trim(preg_replace('/\s+/', ' ', (string)$txt));
+        if ($t === '') return '';
+        $t = ucwords(strtolower($t), " \t\r\n\f\v/(-");
+        // Pastikan huruf setelah angka tetap kapital (mis. 1a -> 1A, 2a -> 2A, 2b -> 2B)
+        $t = preg_replace_callback('/(\d+)([a-z]+)/i', function($m) {
+            return $m[1] . strtoupper($m[2]);
+        }, $t);
+        // Pertahankan akronim jenjang sekolah / singkatan umum dalam huruf kapital
+        $t = preg_replace_callback('/\b(Tk|Paud|Sd|Mi|Smp|Mts|Sma|Smk|Ma|U\d+|Ipsi)\b/i', function($m) {
+            $u = strtoupper($m[1]);
+            return ($u === 'MTS') ? 'MTs' : $u;
+        }, $t);
+        return $t;
+    }
+
+    /**
      * Export Jadwal External kategori JURUS/SENI ke Excel (.xlsx)
      * Format 15 kolom (A..O): NO, MATCH NUMBER, KELAS, KATEGORI, POOL, GENDER (M/F),
      * BLUE PLAYER NAME (ATLET 1..3), BLUE CONTINGEN, RED PLAYER NAME (ATLET 1..3), RED CONTINGEN, MATCH TYPE
@@ -1876,17 +1953,46 @@ class Jadwal extends Admin_Controller
             ->setCreator('Silat Schedule')
             ->setTitle('Jadwal External Jurus / Seni');
 
-        // Helper ekstrak KELAS, KATEGORI (jenjang), POOL, GENDER (M/F) dari kategori_kelas
-        $parseMeta = function($katText) {
-            $raw = trim((string)$katText);
+        // Helper ekstrak KELAS, KATEGORI (jenjang dinamis), POOL, GENDER (M/F) dari kategori_kelas
+        $self = $this;
+        $parseMeta = function($katText) use ($self) {
+            $raw   = trim((string)$katText);
             $upper = strtoupper($raw);
+            $paren = $self->split_external_paren($raw);
 
-            // 1. GENDER -> M (Putra) / F (Putri)
+            // Tentukan bagian jenjang (dalam kurung) dan bagian kelas (setelah tanda kurung)
+            $jenjangRaw  = '';
+            $kelasSource = $raw;
+            if ($paren['has_paren']) {
+                if ($paren['after'] !== '') {
+                    $beforeClean = trim(preg_replace('/\b(JURUS|SENI|TANDING|PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $paren['before']));
+                    $beforeClean = trim(preg_replace('/\s+/', ' ', $beforeClean));
+                    $jenjangRaw  = ($beforeClean === '') ? $paren['inside'] : ($beforeClean . ' (' . $paren['inside'] . ')');
+                    $kelasSource = $paren['after'];
+                } elseif ($paren['before'] !== '') {
+                    $jenjangRaw  = $paren['inside'];
+                    $kelasSource = $paren['before'];
+                } else {
+                    $jenjangRaw  = $paren['inside'];
+                    $kelasSource = '';
+                }
+            }
+
+            $kelasSourceUpper = strtoupper($kelasSource);
+
+            // 1. GENDER -> M (Putra) / F (Putri) — utamakan dari bagian setelah kurung lalu fallback ke seluruh teks
             $gender = '';
-            if (preg_match('/\b(PUTRI|PI|FEMALE|WANITA)\b/i', $upper)) {
+            $genderSearch = ($kelasSourceUpper !== '') ? $kelasSourceUpper : $upper;
+            if (preg_match('/\b(PUTRI|PI|FEMALE|WANITA)\b/i', $genderSearch)) {
                 $gender = 'F';
-            } elseif (preg_match('/\b(PUTRA|PA|MALE|PRIA)\b/i', $upper)) {
+            } elseif (preg_match('/\b(PUTRA|PA|MALE|PRIA)\b/i', $genderSearch)) {
                 $gender = 'M';
+            } elseif ($genderSearch !== $upper) {
+                if (preg_match('/\b(PUTRI|PI|FEMALE|WANITA)\b/i', $upper)) {
+                    $gender = 'F';
+                } elseif (preg_match('/\b(PUTRA|PA|MALE|PRIA)\b/i', $upper)) {
+                    $gender = 'M';
+                }
             }
 
             // 2. POOL -> misal POOL 1, POOL 2, POOL 1 S, POOL 3 A
@@ -1895,76 +2001,53 @@ class Jadwal extends Admin_Controller
                 $pool = 'POOL ' . trim(preg_replace('/\s+/', ' ', strtoupper($mp[1])));
             }
 
-            // 3. KATEGORI (Jenjang) — utamakan teks persis di dalam kurung (...) agar varian seperti Usia Dini 1A / 2A / 2B tidak hilang
-            $formatJenjang = function($txt) {
-                $t = trim(preg_replace('/\s+/', ' ', (string)$txt));
-                if ($t === '') return '';
-                $t = ucwords(strtolower($t));
-                // Pastikan huruf setelah angka tetap kapital (mis. 1a -> 1A, 2a -> 2A, 2b -> 2B)
-                $t = preg_replace_callback('/(\d+)([a-z]+)/i', function($m) {
-                    return $m[1] . strtoupper($m[2]);
-                }, $t);
-                return $t;
-            };
-
-            $kategori = '';
-            if (preg_match('/^\(([^()]+)\)/', $raw, $mk)) {
-                $cleanK = trim(preg_replace('/\b(PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $mk[1]));
-                $kategori = $formatJenjang($cleanK);
-            }
-            if ($kategori === '') {
-                if (preg_match('/\bPRA\s*USIA\s*DINI(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
-                    $kategori = 'Pra Usia Dini' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
-                } elseif (preg_match('/\bUSIA\s*DINI\s*(\d+[A-Z]?)\b/i', $upper, $mj)) {
-                    $kategori = 'Usia Dini ' . strtoupper($mj[1]);
-                } elseif (preg_match('/\bUSIA\s*DINI\b/i', $upper)) {
-                    $kategori = 'Usia Dini';
-                } elseif (preg_match('/\bPRA\s*REMAJA(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
-                    $kategori = 'Pra Remaja' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
-                } elseif (preg_match('/\bREMAJA(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
-                    $kategori = 'Remaja' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
-                } elseif (preg_match('/\bDEWASA\b/i', $upper)) {
-                    $kategori = 'Dewasa';
-                } elseif (preg_match('/\bMAHASISWA\b/i', $upper)) {
-                    $kategori = 'Mahasiswa';
-                } elseif (preg_match('/\bSD\s*(\d+[A-Z]?)\b/i', $upper, $mj)) {
-                    $kategori = 'Usia Dini ' . strtoupper($mj[1]);
-                } elseif (preg_match('/\bSMP\b/i', $upper)) {
-                    $kategori = 'Pra Remaja';
-                } elseif (preg_match('/\bSMA\b/i', $upper)) {
-                    $kategori = 'Remaja';
-                }
-            }
-
-            // 4. KELAS (Tunggal Bebas, Tunggal, Ganda, Regu, Solo Kreatif, dll)
+            // 3. KELAS (Tunggal Bebas, Tunggal, Ganda, Regu, Solo Kreatif, dll)
             $kelas = '';
+            $matchedKelasPat = '';
             $kelasPatterns = array(
-                '/\bTUNGGAL\s+BEBAS\b/i'          => 'Tunggal Bebas',
-                '/\bTUNGGAL\s+BAKU\b/i'           => 'Tunggal Baku',
-                '/\bTUNGGAL\s+TANGAN\s+KOSONG\b/i'=> 'Tunggal Tangan Kosong',
-                '/\bTUNGGAL\s+BERSENJATA\b/i'     => 'Tunggal Bersenjata',
-                '/\bTUNGGAL\s+SENJATA\b/i'        => 'Tunggal Senjata',
-                '/\bTUNGGAL\s+FULL\b/i'           => 'Tunggal Full',
-                '/\bTUNGGAL\b/i'                  => 'Tunggal',
-                '/\bGANDA\s+TANGAN\s+KOSONG\b/i'  => 'Ganda Tangan Kosong',
-                '/\bGANDA\s+BERSENJATA\b/i'       => 'Ganda Bersenjata',
-                '/\bGANDA\s+SENJATA\b/i'          => 'Ganda Senjata',
-                '/\bGANDA\b/i'                    => 'Ganda',
-                '/\bBEREGU\b|\bREGU\b/i'          => 'Regu',
-                '/\bSOLO\s+KREATIF\b/i'           => 'Solo Kreatif',
-                '/\bJURUS\s+WAJIB\b/i'            => 'Jurus Wajib',
+                '/\bTUNGGAL\s+BEBAS\b/i'           => 'Tunggal Bebas',
+                '/\bTUNGGAL\s+BAKU\b/i'            => 'Tunggal Baku',
+                '/\bTUNGGAL\s+TANGAN\s+KOSONG\b/i' => 'Tunggal Tangan Kosong',
+                '/\bTUNGGAL\s+BERSENJATA\b/i'      => 'Tunggal Bersenjata',
+                '/\bTUNGGAL\s+SENJATA\b/i'         => 'Tunggal Senjata',
+                '/\bTUNGGAL\s+FULL\b/i'            => 'Tunggal Full',
+                '/\bTUNGGAL\b/i'                   => 'Tunggal',
+                '/\bGANDA\s+TANGAN\s+KOSONG\b/i'   => 'Ganda Tangan Kosong',
+                '/\bGANDA\s+BERSENJATA\b/i'        => 'Ganda Bersenjata',
+                '/\bGANDA\s+SENJATA\b/i'           => 'Ganda Senjata',
+                '/\bGANDA\b/i'                     => 'Ganda',
+                '/\bBEREGU\b|\bREGU\b/i'           => 'Regu',
+                '/\bSOLO\s+KREATIF\b/i'            => 'Solo Kreatif',
+                '/\bJURUS\s+WAJIB\b/i'             => 'Jurus Wajib',
             );
             foreach ($kelasPatterns as $pat => $lbl) {
-                if (preg_match($pat, $upper)) {
+                if (preg_match($pat, $kelasSourceUpper)) {
                     $kelas = $lbl;
+                    $matchedKelasPat = $pat;
                     break;
                 }
             }
             if ($kelas === '') {
-                $cleaned = preg_replace('/^\([^()]+\)\s*/', '', $raw);
-                $cleaned = preg_replace('/\b(PUTRA|PUTRI|POOL\s*\d+(?:\s*[A-Z])?|PRESTASI|PEMASALAN|PEMULA)\b/i', '', $cleaned);
+                $cleaned = preg_replace('/\b(PUTRA|PUTRI|PA|PI|MALE|FEMALE|PRIA|WANITA|POOL\s*\d+(?:\s*[A-Z])?|PRESTASI|PREST|PEMASALAN|PEMULA|KELAS)\b/i', '', $kelasSource);
                 $cleaned = trim(preg_replace('/\s+/', ' ', $cleaned));
                 $kelas = $cleaned !== '' ? ucwords(strtolower($cleaned)) : 'Tunggal';
+            }
+
+            // 4. KATEGORI (Jenjang dinamis — dari dalam kurung atau sisa teks setelah kelas/gender/pool dibuang)
+            $kategori = '';
+            if ($jenjangRaw !== '') {
+                $cleanK = trim(preg_replace('/\b(PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $jenjangRaw));
+                $kategori = $self->format_external_jenjang($cleanK);
+            } else {
+                $rem = $raw;
+                if ($matchedKelasPat !== '') {
+                    $rem = preg_replace($matchedKelasPat, '', $rem);
+                }
+                $rem = preg_replace('/\b(PUTRA|PUTRI|PA|PI|MALE|FEMALE|PRIA|WANITA|POOL\s*\d+(?:\s*[A-Z])?|PRESTASI|PREST|PEMASALAN|PEMULA|JURUS|SENI|KELAS)\b/i', '', $rem);
+                $rem = trim(preg_replace('/\s+/', ' ', $rem));
+                if ($rem !== '') {
+                    $kategori = $self->format_external_jenjang($rem);
+                }
             }
 
             return array(
@@ -1975,15 +2058,40 @@ class Jadwal extends Admin_Controller
             );
         };
 
-        $splitAtlets = function($nameStr) {
+        $detectMaxAtlets = function($kelasLbl, $rawKat) {
+            $chk = strtoupper((string)$kelasLbl . ' ' . (string)$rawKat);
+            if (strpos($chk, 'REGU') !== FALSE) return 3;
+            if (strpos($chk, 'GANDA') !== FALSE) return 2;
+            return 1;
+        };
+
+        $splitAtlets = function($nameStr, $maxAtlets = 3) {
             $raw = trim((string)$nameStr);
             if ($raw === '') return array('', '', '');
-            $parts = preg_split('/\s*\/\s*|\r?\n/', $raw);
+
+            // Normalisasi penomoran di awal/tengah (mis. "1. Budi 2. Andi 3. Citra" atau "1) Budi\n2) Andi")
+            if ($maxAtlets > 1 && preg_match('/(?:^|\s)[1-3][\.\)]\s+/', $raw)) {
+                $raw = preg_replace('/\s+(?=[1-3][\.\)]\s+)/', "\n", $raw);
+            }
+
+            if ($maxAtlets > 1) {
+                // Untuk Ganda/Regu: dukung pemisah baris baru, /, ;, |, &, +, koma, " - ", dan " DAN "
+                $parts = preg_split('/\r?\n|\s*[\/;|&+,]\s*|\s+[\-–—]\s+|\s+DAN\s+/i', $raw);
+            } else {
+                // Untuk Tunggal/Solo: hanya pisahkan jika memang ada pemisah eksplisit (/ atau newline)
+                $parts = preg_split('/\s*\/\s*|\r?\n/', $raw);
+            }
+
             $clean = array();
             foreach ($parts as $p) {
+                // Bersihkan awalan nomor/bullet seperti "1. ", "2) ", "- ", "• "
+                $p = preg_replace('/^\s*(?:[1-3][\.\)]\s*|[\-•\*]\s+)/u', '', $p);
                 $p = trim($p);
-                if ($p !== '') $clean[] = $p;
+                if ($p !== '') {
+                    $clean[] = $p;
+                }
             }
+
             return array(
                 isset($clean[0]) ? $clean[0] : '',
                 isset($clean[1]) ? $clean[1] : '',
@@ -2034,14 +2142,67 @@ class Jadwal extends Admin_Controller
                 ),
             ));
 
+            // Gabungkan baris terpisah yang masih satu tim/partai pada Ganda (2 atlet) / Regu (3 atlet)
+            $mergedRows = array();
+            foreach ($gRows as $row) {
+                $meta = $parseMeta($row->kategori_kelas);
+                $maxAtlets = $detectMaxAtlets($meta['kelas'], $row->kategori_kelas);
+                $merged = FALSE;
+
+                if ($maxAtlets > 1 && !empty($mergedRows)) {
+                    $lastIdx = count($mergedRows) - 1;
+                    $prev = $mergedRows[$lastIdx];
+                    $sameKat = (strcasecmp(trim((string)$prev->kategori_kelas), trim((string)$row->kategori_kelas)) === 0);
+                    $sameNo  = ((int)$row->no_partai > 0 && (int)$row->no_partai === (int)$prev->no_partai);
+                    $curBK   = trim((string)$row->biru_kontingen);
+                    $prevBK  = trim((string)$prev->biru_kontingen);
+                    $curMK   = trim((string)$row->merah_kontingen);
+                    $prevMK  = trim((string)$prev->merah_kontingen);
+                    $sameBK  = ($curBK === '' || $prevBK === '' || strcasecmp($curBK, $prevBK) === 0);
+                    $sameMK  = ($curMK === '' || $prevMK === '' || strcasecmp($curMK, $prevMK) === 0);
+
+                    if ($sameKat && $sameNo && $sameBK && $sameMK) {
+                        $prevBlueParts = array_filter($splitAtlets($prev->biru_nama, $maxAtlets), function($v) { return $v !== ''; });
+                        $prevRedParts  = array_filter($splitAtlets($prev->merah_nama, $maxAtlets), function($v) { return $v !== ''; });
+                        $canMergeBlue  = (trim((string)$row->biru_nama) !== '' && count($prevBlueParts) < $maxAtlets);
+                        $canMergeRed   = (trim((string)$row->merah_nama) !== '' && count($prevRedParts) < $maxAtlets);
+
+                        if ($canMergeBlue || $canMergeRed) {
+                            if ($canMergeBlue) {
+                                $prev->biru_nama = trim((string)$prev->biru_nama) !== ''
+                                    ? (trim((string)$prev->biru_nama) . ' / ' . trim((string)$row->biru_nama))
+                                    : trim((string)$row->biru_nama);
+                            }
+                            if ($prevBK === '' && $curBK !== '') {
+                                $prev->biru_kontingen = $curBK;
+                            }
+                            if ($canMergeRed) {
+                                $prev->merah_nama = trim((string)$prev->merah_nama) !== ''
+                                    ? (trim((string)$prev->merah_nama) . ' / ' . trim((string)$row->merah_nama))
+                                    : trim((string)$row->merah_nama);
+                            }
+                            if ($prevMK === '' && $curMK !== '') {
+                                $prev->merah_kontingen = $curMK;
+                            }
+                            $merged = TRUE;
+                        }
+                    }
+                }
+
+                if (!$merged) {
+                    $mergedRows[] = clone $row;
+                }
+            }
+
             // Isi Data mulai Baris 3
             $rNum = 3;
             $seqNo = 0;
-            foreach ($gRows as $row) {
+            foreach ($mergedRows as $row) {
                 $seqNo++;
                 $meta = $parseMeta($row->kategori_kelas);
-                $blue = $splitAtlets($row->biru_nama);
-                $red  = $splitAtlets($row->merah_nama);
+                $maxAtlets = $detectMaxAtlets($meta['kelas'], $row->kategori_kelas);
+                $blue = $splitAtlets($row->biru_nama, $maxAtlets);
+                $red  = $splitAtlets($row->merah_nama, $maxAtlets);
                 $matchNo = ((int)$row->no_partai > 0) ? (int)$row->no_partai : $seqNo;
                 $matchType = trim((string)$row->babak) !== '' ? trim((string)$row->babak) : 'Final';
 
@@ -2150,69 +2311,91 @@ class Jadwal extends Admin_Controller
             ->setCreator('Silat Schedule')
             ->setTitle('Jadwal External Tanding');
 
-        // Helper ekstrak CLASS, GENDER (PUTRA/PUTRI), KATEGORI, dan MATCH TYPE
-        $parseTandingMeta = function($katText, $katSub, $babakText) {
+        // Helper ekstrak CLASS (setelah tanda kurung), GENDER (PUTRA/PUTRI), KATEGORI (dinamis), dan MATCH TYPE
+        $self = $this;
+        $parseTandingMeta = function($katText, $katSub, $babakText) use ($self) {
             $raw   = trim((string)$katText);
             $upper = strtoupper($raw);
             $subU  = strtoupper(trim((string)$katSub));
+            $paren = $self->split_external_paren($raw);
 
-            // 1. GENDER -> PUTRA / PUTRI
-            $gender = '';
-            if (preg_match('/\b(PUTRI|PI|FEMALE|WANITA)\b/i', $upper)) {
-                $gender = 'PUTRI';
-            } elseif (preg_match('/\b(PUTRA|PA|MALE|PRIA)\b/i', $upper)) {
-                $gender = 'PUTRA';
-            }
+            $isPrestasi = (preg_match('/\b(PRESTASI|PREST)\b/i', $upper) || preg_match('/\b(PRESTASI|PREST)\b/i', $subU));
 
-            // 2. KATEGORI (Jenjang + " Prest" jika Prestasi)
-            // Utamakan teks persis di dalam kurung (...) agar Usia Dini 1, Usia Dini 1A, Usia Dini 2A, dst. tetap utuh
-            $formatJenjang = function($txt) {
-                $t = trim(preg_replace('/\s+/', ' ', (string)$txt));
-                if ($t === '') return '';
-                $t = ucwords(strtolower($t));
-                $t = preg_replace_callback('/(\d+)([a-z]+)/i', function($m) {
-                    return $m[1] . strtoupper($m[2]);
-                }, $t);
-                return $t;
-            };
+            $jenjangRaw = '';
+            $classRaw   = '';
 
-            $isPrestasi = (strpos($upper, 'PRESTASI') !== FALSE || strpos($upper, 'PREST') !== FALSE || strpos($subU, 'PRESTASI') !== FALSE || strpos($subU, 'PREST') !== FALSE);
-            $jenjang = '';
-            if (preg_match('/^\(([^()]+)\)/', $raw, $mk)) {
-                $cleanJ = trim(preg_replace('/\b(PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $mk[1]));
-                $jenjang = $formatJenjang($cleanJ);
-            }
-            if ($jenjang === '') {
-                if (preg_match('/\bPRA\s*USIA\s*DINI(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
-                    $jenjang = 'Pra Usia Dini' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
-                } elseif (preg_match('/\bUSIA\s*DINI\s*(\d+[A-Z]?)\b/i', $upper, $mj)) {
-                    $jenjang = 'Usia Dini ' . strtoupper($mj[1]);
-                } elseif (preg_match('/\bUSIA\s*DINI\b/i', $upper)) {
-                    $jenjang = 'Usia Dini';
-                } elseif (preg_match('/\bPRA\s*REMAJA(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
-                    $jenjang = 'Pra Remaja' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
-                } elseif (preg_match('/\bREMAJA(?:\s*(\d+[A-Z]?))?\b/i', $upper, $mj)) {
-                    $jenjang = 'Remaja' . (!empty($mj[1]) ? (' ' . strtoupper($mj[1])) : '');
-                } elseif (preg_match('/\bDEWASA\b/i', $upper)) {
-                    $jenjang = 'Dewasa';
-                } elseif (preg_match('/\bMAHASISWA\b/i', $upper)) {
-                    $jenjang = 'Mahasiswa';
-                } elseif (preg_match('/\bSD\s*(\d+[A-Z]?)\b/i', $upper, $mj)) {
-                    $jenjang = 'Usia Dini ' . strtoupper($mj[1]);
-                } elseif (preg_match('/\bSMP\b/i', $upper)) {
-                    $jenjang = 'Pra Remaja';
-                } elseif (preg_match('/\bSMA\b/i', $upper)) {
-                    $jenjang = 'Remaja';
+            if ($paren['has_paren']) {
+                // Kasus dengan tanda kurung (termasuk kurung bersarang seperti "(USIA DII 1/TK (5-6 TAHUN)) A PUTRA")
+                if ($paren['after'] !== '') {
+                    $beforeClean = trim(preg_replace('/\b(TANDING|JURUS|SENI|PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $paren['before']));
+                    $beforeClean = trim(preg_replace('/\s+/', ' ', $beforeClean));
+                    $jenjangRaw  = ($beforeClean === '') ? $paren['inside'] : ($beforeClean . ' (' . $paren['inside'] . ')');
+                    // CLASS mengambil bagian setelah tanda kurung tutup saja
+                    $classRaw    = $paren['after'];
+                } elseif ($paren['before'] !== '') {
+                    $jenjangRaw = $paren['inside'];
+                    $classRaw   = $paren['before'];
+                } else {
+                    $jenjangRaw = $paren['inside'];
+                    $classRaw   = '';
+                }
+            } else {
+                // Kasus tanpa tanda kurung: pisahkan jenjang & kelas secara dinamis
+                $poolSuffix = '';
+                $work = $raw;
+                if (preg_match('/\b(POOL\s*[0-9]+(?:\s*[A-Z])?)\b/i', $work, $mp)) {
+                    $poolSuffix = trim(preg_replace('/\s+/', ' ', strtoupper($mp[1])));
+                    $work = preg_replace('/\bPOOL\s*[0-9]+(?:\s*[A-Z])?\b/i', '', $work);
+                }
+                $work = preg_replace('/\b(PUTRA|PUTRI|PA|PI|MALE|FEMALE|PRIA|WANITA|PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $work);
+                $work = trim(preg_replace('/\s+/', ' ', $work));
+
+                if (preg_match('/^(.*?)\bKELAS\s+(.+)$/i', $work, $mc) && trim($mc[1]) !== '') {
+                    $jenjangRaw = trim($mc[1]);
+                    $classRaw   = trim($mc[2]);
+                } elseif (preg_match('/^KELAS\s+(\S+)\s+(.+)$/i', $work, $mc)) {
+                    $classRaw   = trim($mc[1]);
+                    $jenjangRaw = trim($mc[2]);
+                } elseif (preg_match('/^(.+?)\s+(UNDER(?:\s+[A-Z0-9]+)?|BEBAS(?:\s+[A-Z0-9]+)?|OPEN(?:\s+[A-Z0-9]+)?|\d+\s*-\s*\d+\s*KG|[A-Z](?:\d+)?)$/i', $work, $mc)) {
+                    $jenjangRaw = trim($mc[1]);
+                    $classRaw   = trim($mc[2]);
+                } else {
+                    if ($work !== '' && (strlen($work) <= 3 || preg_match('/^(UNDER|BEBAS|OPEN)\b/i', $work))) {
+                        $classRaw = $work;
+                    } else {
+                        $jenjangRaw = $work;
+                    }
+                }
+
+                if ($poolSuffix !== '') {
+                    $classRaw = trim($classRaw . ' ' . $poolSuffix);
                 }
             }
-            $kategori = $jenjang;
+
+            // 1. GENDER -> PUTRA / PUTRI (utamakan dari teks setelah kurung, fallback ke seluruh teks)
+            $gender = '';
+            $genderSearch = ($classRaw !== '') ? strtoupper($classRaw) : $upper;
+            if (preg_match('/\b(PUTRI|PI|FEMALE|WANITA)\b/i', $genderSearch)) {
+                $gender = 'PUTRI';
+            } elseif (preg_match('/\b(PUTRA|PA|MALE|PRIA)\b/i', $genderSearch)) {
+                $gender = 'PUTRA';
+            } elseif ($genderSearch !== $upper) {
+                if (preg_match('/\b(PUTRI|PI|FEMALE|WANITA)\b/i', $upper)) {
+                    $gender = 'PUTRI';
+                } elseif (preg_match('/\b(PUTRA|PA|MALE|PRIA)\b/i', $upper)) {
+                    $gender = 'PUTRA';
+                }
+            }
+
+            // 2. KATEGORI (Jenjang dinamis + " Prest" jika Prestasi)
+            $cleanJ   = trim(preg_replace('/\b(PRESTASI|PREST|PEMASALAN|PEMULA)\b/i', '', $jenjangRaw));
+            $kategori = $self->format_external_jenjang($cleanJ);
             if ($kategori !== '' && $isPrestasi) {
                 $kategori .= ' Prest';
             }
 
-            // 3. CLASS (misal D, E, A, B POOL 2, C POOL 3, UNDER, BEBAS)
-            $classStr = preg_replace('/^\([^()]+\)\s*/', '', $raw);
-            $classStr = preg_replace('/\b(PRA\s*USIA\s*DINI(?:\s*\d+[A-Z]?)?|USIA\s*DINI(?:\s*\d+[A-Z]?)?|PRA\s*REMAJA(?:\s*\d+[A-Z]?)?|REMAJA(?:\s*\d+[A-Z]?)?|DEWASA|MAHASISWA|PRESTASI|PREST|PEMASALAN|PEMULA|PUTRA|PUTRI|KELAS)\b/i', '', $classStr);
+            // 3. CLASS (misal A, B, C, D, B POOL 2, UNDER, BEBAS) — bersih dari gender & label sub-kategori
+            $classStr = preg_replace('/\b(PUTRA|PUTRI|PA|PI|MALE|FEMALE|PRIA|WANITA|PRESTASI|PREST|PEMASALAN|PEMULA|KELAS)\b/i', '', $classRaw);
             $classStr = trim(preg_replace('/\s+/', ' ', $classStr));
             $classStr = strtoupper($classStr);
 

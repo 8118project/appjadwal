@@ -655,20 +655,64 @@ class Jadwal_external_model extends CI_Model
                 $katFinal = $rawKat;
             }
 
-            // Deteksi baris ke-2 (format 2-baris standar IPSI: baris bawah punya partai kosong, berisi kontingen & sub-kategori)
+            // Deteksi baris lanjutan (format 2-baris IPSI untuk Tanding/Tunggal, atau 3-4 baris untuk Battle Ganda/Regu)
             if (!isset($colMap['biru_kontingen']) && !isset($colMap['merah_kontingen']) && ($r + 1) <= $maxRow) {
-                $nextRow = isset($rows[$r + 1]) ? $rows[$r + 1] : array();
-                $nextPartai = isset($colMap['partai']) ? $this->clean_cell(isset($nextRow[$colMap['partai']]) ? $nextRow[$colMap['partai']] : '') : '';
-                $nextBabak  = isset($colMap['babak']) ? $this->clean_cell(isset($nextRow[$colMap['babak']]) ? $nextRow[$colMap['babak']] : '') : '';
-                $nextBiru   = isset($colMap['biru']) ? $this->clean_cell(isset($nextRow[$colMap['biru']]) ? $nextRow[$colMap['biru']] : '') : '';
-                $nextMerah  = isset($colMap['merah']) ? $this->clean_cell(isset($nextRow[$colMap['merah']]) ? $nextRow[$colMap['merah']] : '') : '';
-                $nextKelas  = isset($colMap['kelas']) ? $this->clean_cell(isset($nextRow[$colMap['kelas']]) ? $nextRow[$colMap['kelas']] : '') : '';
+                $contRows = array();
+                $scanR = $r + 1;
+                while ($scanR <= $maxRow && count($contRows) < 4) {
+                    $nextRow = isset($rows[$scanR]) ? $rows[$scanR] : array();
+                    $nextPartai = isset($colMap['partai']) ? $this->clean_cell(isset($nextRow[$colMap['partai']]) ? $nextRow[$colMap['partai']] : '') : '';
+                    $nextBabak  = isset($colMap['babak']) ? $this->clean_cell(isset($nextRow[$colMap['babak']]) ? $nextRow[$colMap['babak']] : '') : '';
+                    $nextBiru   = isset($colMap['biru']) ? $this->clean_cell(isset($nextRow[$colMap['biru']]) ? $nextRow[$colMap['biru']] : '') : '';
+                    $nextMerah  = isset($colMap['merah']) ? $this->clean_cell(isset($nextRow[$colMap['merah']]) ? $nextRow[$colMap['merah']] : '') : '';
+                    $nextKelas  = isset($colMap['kelas']) ? $this->clean_cell(isset($nextRow[$colMap['kelas']]) ? $nextRow[$colMap['kelas']] : '') : '';
 
-                if ($nextPartai === '' && $nextBabak === '' && ($nextBiru !== '' || $nextMerah !== '' || $nextKelas !== '')) {
-                    if ($biruKont === '' && $nextBiru !== '') $biruKont = $nextBiru;
-                    if ($merahKont === '' && $nextMerah !== '') $merahKont = $nextMerah;
-                    if ($nextKelas !== '') $katSub = $nextKelas;
-                    $r++; // Konsumsi baris ke-2
+                    if ($nextPartai !== '' || $nextBabak !== '') {
+                        break;
+                    }
+                    if ($nextBiru === '' && $nextMerah === '' && $nextKelas === '') {
+                        break;
+                    }
+                    $uNB = strtoupper($nextBiru);
+                    $uNM = strtoupper($nextMerah);
+                    if ($uNB === 'BIRU' || $uNB === 'SUDUT BIRU' || $uNM === 'MERAH' || $uNM === 'SUDUT MERAH') {
+                        break;
+                    }
+                    $contRows[] = array(
+                        'biru'  => $nextBiru,
+                        'merah' => $nextMerah,
+                        'kelas' => $nextKelas,
+                    );
+                    $scanR++;
+                }
+
+                $cCount = count($contRows);
+                if ($cCount === 1) {
+                    // Format standar 2-baris: baris ke-2 berisi kontingen & sub-kategori
+                    if ($biruKont === '' && $contRows[0]['biru'] !== '') $biruKont = $contRows[0]['biru'];
+                    if ($merahKont === '' && $contRows[0]['merah'] !== '') $merahKont = $contRows[0]['merah'];
+                    if ($contRows[0]['kelas'] !== '') $katSub = $contRows[0]['kelas'];
+                    $r += 1;
+                } elseif ($cCount >= 2) {
+                    // Format multi-baris (mis. Battle Ganda/Regu): baris tengah = atlet ke-2/ke-3, baris terakhir = kontingen
+                    $isSpecialBlue = (stripos($biruNama, 'PEMENANG') !== FALSE || strtoupper($biruNama) === 'BYE');
+                    $isSpecialRed  = (stripos($merahNama, 'PEMENANG') !== FALSE || strtoupper($merahNama) === 'BYE');
+                    for ($ci = 0; $ci < $cCount - 1; $ci++) {
+                        if (!$isSpecialBlue && $contRows[$ci]['biru'] !== '') {
+                            $biruNama = ($biruNama !== '') ? ($biruNama . ' / ' . $contRows[$ci]['biru']) : $contRows[$ci]['biru'];
+                        }
+                        if (!$isSpecialRed && $contRows[$ci]['merah'] !== '') {
+                            $merahNama = ($merahNama !== '') ? ($merahNama . ' / ' . $contRows[$ci]['merah']) : $contRows[$ci]['merah'];
+                        }
+                        if ($katSub === '' && $contRows[$ci]['kelas'] !== '') {
+                            $katSub = $contRows[$ci]['kelas'];
+                        }
+                    }
+                    $lastCont = $contRows[$cCount - 1];
+                    if ($biruKont === '' && $lastCont['biru'] !== '') $biruKont = $lastCont['biru'];
+                    if ($merahKont === '' && $lastCont['merah'] !== '') $merahKont = $lastCont['merah'];
+                    if ($lastCont['kelas'] !== '') $katSub = $lastCont['kelas'];
+                    $r += $cCount;
                 }
             }
 
@@ -888,20 +932,31 @@ class Jadwal_external_model extends CI_Model
             }
 
             // Jika baris hanya berisi 1 sel teks (banner judul Pool / Kategori / Gelanggang)
+            // PENTING: Pada Ganda (2 baris) & Regu (3 baris), baris anggota ke-2/ke-3 hanya berisi 1 sel di kolom NAMA
+            // karena kolom PARTAI & KONTINGEN di-merge dengan baris atlet ke-1. Jangan anggap itu sebagai banner Pool!
             if (count($nonEmpty) === 1) {
+                $onlyCol    = key($nonEmpty);
                 $bannerText = reset($nonEmpty);
-                $uBanner = strtoupper($bannerText);
+                $uBanner    = strtoupper($bannerText);
                 // Deteksi apakah ini banner gelanggang
                 if (preg_match('/^(?:GELANGGANG|ARENA|LAPANGAN|MATRAS)\s+/i', $uBanner)) {
                     $gFound = $this->extract_gelanggang_no($uBanner);
                     if ($gFound > 0) $defaultGelNo = $gFound;
                     continue;
                 }
-                // Abaikan baris kop umum
-                if (strpos($uBanner, 'JADWAL PERTANDINGAN') === FALSE && strpos($uBanner, 'KEJUARAAN') === FALSE && strlen($bannerText) >= 3) {
-                    $currentPoolTitle = $bannerText;
+                $looksLikeBanner = (
+                    preg_match('/\b(POOL\s*\d+|TUNGGAL|GANDA|BEREGU|REGU|SOLO\s+KREATIF|JURUS\s+WAJIB|USIA\s*DINI|PRA\s*REMAJA|REMAJA|DEWASA|MAHASISWA|PEMULA|PEMASALAN|PRESTASI)\b/i', $uBanner) ||
+                    (strlen($bannerText) > 0 && $bannerText[0] === '(')
+                );
+                // Jika sudah di dalam tabel data dan sel tunggal berada di kolom NAMA serta bukan banner, lanjutkan ke proses penggabungan anggota tim
+                $isMemberContinuationRow = (!empty($colMap['nama']) && !empty($items) && $onlyCol === $colMap['nama'] && !$looksLikeBanner);
+                if (!$isMemberContinuationRow) {
+                    // Abaikan baris kop umum
+                    if (strpos($uBanner, 'JADWAL PERTANDINGAN') === FALSE && strpos($uBanner, 'KEJUARAAN') === FALSE && strlen($bannerText) >= 3) {
+                        $currentPoolTitle = $bannerText;
+                    }
+                    continue;
                 }
-                continue;
             }
 
             // Jika belum ketemu header tabel, lewati
@@ -923,10 +978,23 @@ class Jadwal_external_model extends CI_Model
 
             if ($rawNama === '') continue;
 
-            // Cek jika baris ini lanjutan anggota tim (Ganda/Regu: partai & kontingen kosong, hanya nama)
-            if ($rawPartai === '' && $rawKont === '' && !empty($items)) {
+            // Cek jika baris ini lanjutan anggota tim (Ganda/Regu: partai kosong atau sama dengan baris sebelumnya, dan kontingen kosong atau sama)
+            if (!empty($items)) {
                 $lastIdx = count($items) - 1;
-                if ($items[$lastIdx]['kategori_kelas'] === ($rawKelas !== '' ? $rawKelas : $currentPoolTitle) || $rawKelas === '') {
+                $lastItem = $items[$lastIdx];
+                $lastKatU = strtoupper((string)$lastItem['kategori_kelas']);
+                $maxMembers = (strpos($lastKatU, 'REGU') !== FALSE) ? 3 : ((strpos($lastKatU, 'GANDA') !== FALSE) ? 2 : 1);
+                $curMembers = count(array_filter(array_map('trim', explode(' / ', (string)$lastItem['biru_nama'])), function($v) { return $v !== ''; }));
+
+                $samePartai = ($rawPartai === '') || (is_numeric($rawPartai) && (int)$rawPartai > 0 && (int)$rawPartai === (int)$lastItem['no_partai']);
+                $sameKont   = ($rawKont === '') || (strcasecmp($rawKont, (string)$lastItem['biru_kontingen']) === 0);
+                $candKat    = ($rawKelas !== '') ? $rawKelas : $currentPoolTitle;
+                $sameKat    = ($rawKelas === '') || (strcasecmp((string)$lastItem['kategori_kelas'], $candKat) === 0);
+
+                $isBlankContinuation = ($rawPartai === '' && $rawKont === '' && $sameKat);
+                $isTeamContinuation  = ($maxMembers > 1 && $curMembers < $maxMembers && $samePartai && $sameKont && $sameKat);
+
+                if ($isBlankContinuation || $isTeamContinuation) {
                     $items[$lastIdx]['biru_nama'] = mb_substr($items[$lastIdx]['biru_nama'] . ' / ' . $rawNama, 0, 255);
                     continue;
                 }
